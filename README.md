@@ -2,6 +2,8 @@
 
 Minimal, distraction-free personal static web hub integrating **36 open-source & client-side engineering tools** for **Computer Science, Computer Engineering, RISC-V, Networking, Competitive Programming, and Linux Systems**.
 
+Live review: https://orzist.github.io/CP-CS-CE-web-toolkit/
+
 > *Understand systems. Build things. Question everything.*
 > `orzist // veni, vidi, AC.`
 
