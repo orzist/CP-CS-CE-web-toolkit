@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RISC-V RV32I Assembler &amp; Simulator</title>
+  <style>
+    :root { --bg:#fff; --alt:#f6f6f6; --fg:#111; --muted:#555; --border:#ccc; --soft:#e2e2e2; --ok:#1a7f37; --err:#cf222e; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--fg); font-family:var(--mono); font-size:12.5px; }
+    .app { display:flex; flex-direction:column; height:100vh; width:100%; overflow:hidden; }
+    header { padding:7px 12px; background:var(--alt); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+    header h1 { font-size:13.5px; margin:0 6px 0 0; }
+    select,button { font-family:var(--mono); font-size:12px; padding:3px 8px; border:1px solid var(--border); border-radius:2px; background:#fff; color:#111; cursor:pointer; }
+    button:hover,select:hover { background:#eee; }
+    button.primary { background:#111; color:#fff; border-color:#111; }
+    .spacer { flex:1; }
+    .st { font-size:11.5px; color:var(--muted); }
+    .st.ok { color:var(--ok); }
+    .st.err { color:var(--err); }
+    main { flex:1; display:grid; grid-template-columns:minmax(260px,42%) minmax(0,58%); min-height:0; min-width:0; overflow:hidden; }
+    .left { display:flex; flex-direction:column; border-right:1px solid var(--border); min-height:0; min-width:0; overflow:hidden; }
+    textarea { flex:1; border:0; resize:none; padding:12px; outline:none; background:#fafafa; color:#111; font-family:var(--mono); font-size:12.5px; line-height:1.5; }
+    .console { height:110px; border-top:1px solid var(--border); background:var(--alt); padding:8px 12px; overflow:auto; white-space:pre-wrap; font-size:12px; }
+    .right { display:flex; flex-direction:column; min-height:0; min-width:0; overflow:hidden; }
+    .tabs { display:flex; border-bottom:1px solid var(--border); background:var(--alt); }
+    .tabs button { border:0; border-right:1px solid var(--border); border-radius:0; background:transparent; padding:6px 12px; }
+    .tabs button.active { background:#111; color:#fff; }
+    .pane { flex:1; overflow:auto; padding:10px 12px; display:none; }
+    .pane.active { display:block; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th,td { padding:4px 7px; border-bottom:1px solid var(--soft); text-align:left; vertical-align:top; }
+    th { background:var(--alt); border-bottom:1px solid var(--border); color:var(--muted); }
+    tr.pc-row td { background:#e8e8e8; font-weight:700; }
+    .regs { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:4px; }
+    .reg { border:1px solid var(--soft); padding:4px 6px; display:flex; justify-content:space-between; font-size:11.5px; }
+    .reg.changed { border-color:#111; font-weight:700; }
+    @media (max-width:780px) { main { grid-template-columns:1fr; grid-template-rows:45% 55%; } .left { border-right:0; border-bottom:1px solid var(--border); } }
+  </style>
+  <style id="orzist-dark-theme">
+    html[data-theme="dark"],html[data-theme="dark"] body { --bg:#121212; --alt:#1a1a1a; --fg:#e5e5e5; --muted:#999; --border:#3a3a3a; --soft:#2a2a2a; background:#121212!important; color:#e5e5e5!important; }
+    html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] button,html[data-theme="dark"] textarea { background:#1a1a1a!important; color:#e5e5e5!important; border-color:#3a3a3a!important; }
+    html[data-theme="dark"] button.primary,html[data-theme="dark"] .tabs button.active { background:#e5e5e5!important; color:#121212!important; }
+    html[data-theme="dark"] tr.pc-row td { background:#2a2a2a; }
+    html[data-theme="dark"] .console,html[data-theme="dark"] th { background:#161616; }
+  </style>
+  <script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');}try{a(localStorage.getItem('orzist-theme')||'light');}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme);});})();</script>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>RV32I Sim</h1>
+    <select id="preset">
+      <option value="fib">Preset: Fibonacci(10)</option>
+      <option value="sum">Preset: Sum 1..10</option>
+      <option value="fact">Preset: Factorial(6)</option>
+      <option value="popcnt">Preset: Popcount(0xB5)</option>
+    </select>
+    <button id="asmBtn" class="primary">Assemble</button>
+    <button id="stepBtn">Step</button>
+    <button id="runBtn">Run</button>
+    <button id="resetBtn">Reset</button>
+    <div class="spacer"></div>
+    <span class="st" id="info">PC: 0x00000000 | Cycles: 0</span>
+  </header>
+  <main>
+    <div class="left">
+      <textarea id="src" spellcheck="false"></textarea>
+      <div class="console" id="out">Output / assembler log...</div>
+    </div>
+    <div class="right">
+      <div class="tabs">
+        <button class="active" data-t="regs">Registers</button>
+        <button data-t="enc">Disasm / Machine Code</button>
+        <button data-t="mem">Memory (Data)</button>
+      </div>
+      <div class="pane active" id="pane-regs"><div class="regs" id="regs"></div></div>
+      <div class="pane" id="pane-enc"><table><thead><tr><th>Addr</th><th>Hex</th><th>Fmt</th><th>Instruction</th></tr></thead><tbody id="encBody"></tbody></table></div>
+      <div class="pane" id="pane-mem"><table><thead><tr><th>Addr</th><th>+0</th><th>+4</th><th>+8</th><th>+C</th></tr></thead><tbody id="memBody"></tbody></table></div>
+    </div>
+  </main>
+</div>
+<script>
+const ABI = ['zero','ra','sp','gp','tp','t0','t1','t2','s0','s1','a0','a1','a2','a3','a4','a5','a6','a7','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','t3','t4','t5','t6'];
+const REG_MAP = {};
+ABI.forEach((n,i)=>{ REG_MAP[n]=i; REG_MAP['x'+i]=i; });
+REG_MAP['fp'] = 8;
+
+const PRESETS = {
+  fib: `# Compute Fibonacci(10) in a0 (55)
+main:
+    addi t0, zero, 10     # n = 10
+    addi t1, zero, 0      # a = 0
+    addi t2, zero, 1      # b = 1
+loop:
+    beq  t0, zero, done
+    add  t3, t1, t2
+    mv   t1, t2
+    mv   t2, t3
+    addi t0, t0, -1
+    j    loop
+done:
+    mv   a0, t1
+    addi a7, zero, 1      # print_int
+    ecall
+    addi a7, zero, 10     # exit
+    ecall`,
+  sum: `# Sum 1..10 -> a0 = 55
+    addi t0, zero, 1
+    addi t1, zero, 11
+    addi a0, zero, 0
+loop:
+    beq  t0, t1, done
+    add  a0, a0, t0
+    addi t0, t0, 1
+    j    loop
+done:
+    addi a7, zero, 1
+    ecall
+    addi a7, zero, 10
+    ecall`,
+  fact: `# Factorial(6) -> a0 = 720
+    addi t0, zero, 6
+    addi a0, zero, 1
+loop:
+    beq  t0, zero, done
+    mv   t1, a0
+    mv   t2, t0
+    addi a0, zero, 0
+mul:
+    beq  t2, zero, mul_done
+    add  a0, a0, t1
+    addi t2, t2, -1
+    j    mul
+mul_done:
+    addi t0, t0, -1
+    j    loop
+done:
+    addi a7, zero, 1
+    ecall
+    addi a7, zero, 10
+    ecall`,
+  popcnt: `# Count set bits in 0xB5 (10110101 -> 5)
+    addi t0, zero, 0xB5
+    addi a0, zero, 0
+loop:
+    beq  t0, zero, done
+    andi t1, t0, 1
+    add  a0, a0, t1
+    srli t0, t0, 1
+    j    loop
+done:
+    addi a7, zero, 1
+    ecall
+    addi a7, zero, 10
+    ecall`
+};
+
+const srcEl = document.getElementById('src');
+const outEl = document.getElementById('out');
+const infoEl = document.getElementById('info');
+
+let instrs = [], labels = {}, regs = new Int32Array(32), prevRegs = new Int32Array(32);
+let mem = new Uint8Array(4096);
+let pc = 0, cycles = 0, halted = false, consoleBuf = '';
+
+const reg = s => { const v = REG_MAP[s.replace(',','').trim().toLowerCase()]; if (v === undefined) throw new Error('Bad register: ' + s); return v; };
+const imm = (s, curPc) => {
+  s = s.trim();
+  if (labels[s] !== undefined) return labels[s] - curPc;
+  const v = Number(s);
+  if (Number.isNaN(v)) throw new Error('Bad immediate/label: ' + s);
+  return v | 0;
+};
+const hex32 = n => '0x' + (n>>>0).toString(16).padStart(8,'0');
+
+function encodeR(op,f3,f7,rd,rs1,rs2){ return ((f7<<25)|(rs2<<20)|(rs1<<15)|(f3<<12)|(rd<<7)|op)>>>0; }
+function encodeI(op,f3,rd,rs1,im){ return (((im&0xfff)<<20)|(rs1<<15)|(f3<<12)|(rd<<7)|op)>>>0; }
+function encodeS(op,f3,rs1,rs2,im){ return ((((im>>5)&0x7f)<<25)|(rs2<<20)|(rs1<<15)|(f3<<12)|((im&0x1f)<<7)|op)>>>0; }
+function encodeB(op,f3,rs1,rs2,im){ return ((((im>>12)&1)<<31)|(((im>>5)&0x3f)<<25)|(rs2<<20)|(rs1<<15)|(f3<<12)|(((im>>1)&0xf)<<8)|(((im>>11)&1)<<7)|op)>>>0; }
+function encodeU(op,rd,im){ return ((im&0xfffff000)|(rd<<7)|op)>>>0; }
+function encodeJ(op,rd,im){ return ((((im>>20)&1)<<31)|(((im>>1)&0x3ff)<<21)|(((im>>11)&1)<<20)|(((im>>12)&0xff)<<12)|(rd<<7)|op)>>>0; }
+
+function expandPseudo(parts) {
+  const op = parts[0].toLowerCase();
+  if (op === 'nop') return ['addi', 'x0', 'x0', '0'];
+  if (op === 'mv') return ['addi', parts[1], parts[2], '0'];
+  if (op === 'li') return ['addi', parts[1], 'x0', parts[2]];
+  if (op === 'j') return ['jal', 'x0', parts[1]];
+  if (op === 'ret') return ['jalr', 'x0', 'ra', '0'];
+  if (op === 'beqz') return ['beq', parts[1], 'x0', parts[2]];
+  if (op === 'bnez') return ['bne', parts[1], 'x0', parts[2]];
+  return parts;
+}
+
+function assemble() {
+  try {
+    labels = {}; instrs = []; mem.fill(0); regs.fill(0); prevRegs.fill(0); regs[2] = 0x1000;
+    pc = 0; cycles = 0; halted = false; consoleBuf = '';
+    const raw = srcEl.value.split('\n');
+    const clean = [];
+    for (let line of raw) {
+      line = line.replace(/#.*/, '').replace(/\/\/.*/, '').trim();
+      if (!line) continue;
+      if (line.includes(':')) {
+        const idx = line.indexOf(':');
+        const lbl = line.slice(0, idx).trim();
+        labels[lbl] = clean.length * 4;
+        line = line.slice(idx + 1).trim();
+        if (!line) continue;
+      }
+      if (line.startsWith('.')) continue;
+      clean.push(line);
+    }
+    clean.forEach((line, i) => {
+      const addr = i * 4;
+      const parts = expandPseudo(line.replace(/,/g, ' ').replace(/\(/g, ' ').replace(/\)/g, '').split(/\s+/).filter(Boolean));
+      const op = parts[0].toLowerCase();
+      let code = 0, fmt = '?', obj = { addr, raw: line, op, parts };
+      if (op === 'add') { fmt='R'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.rs2=reg(parts[3]); code=encodeR(0x33,0,0,obj.rd,obj.rs1,obj.rs2); }
+      else if (op === 'sub') { fmt='R'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.rs2=reg(parts[3]); code=encodeR(0x33,0,0x20,obj.rd,obj.rs1,obj.rs2); }
+      else if (op === 'and') { fmt='R'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.rs2=reg(parts[3]); code=encodeR(0x33,7,0,obj.rd,obj.rs1,obj.rs2); }
+      else if (op === 'or')  { fmt='R'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.rs2=reg(parts[3]); code=encodeR(0x33,6,0,obj.rd,obj.rs1,obj.rs2); }
+      else if (op === 'xor') { fmt='R'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.rs2=reg(parts[3]); code=encodeR(0x33,4,0,obj.rd,obj.rs1,obj.rs2); }
+      else if (op === 'sll') { fmt='R'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.rs2=reg(parts[3]); code=encodeR(0x33,1,0,obj.rd,obj.rs1,obj.rs2); }
+      else if (op === 'srl') { fmt='R'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.rs2=reg(parts[3]); code=encodeR(0x33,5,0,obj.rd,obj.rs1,obj.rs2); }
+      else if (op === 'slt') { fmt='R'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.rs2=reg(parts[3]); code=encodeR(0x33,2,0,obj.rd,obj.rs1,obj.rs2); }
+      else if (op === 'addi'){ fmt='I'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.im=imm(parts[3],addr); code=encodeI(0x13,0,obj.rd,obj.rs1,obj.im); }
+      else if (op === 'andi'){ fmt='I'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.im=imm(parts[3],addr); code=encodeI(0x13,7,obj.rd,obj.rs1,obj.im); }
+      else if (op === 'ori') { fmt='I'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.im=imm(parts[3],addr); code=encodeI(0x13,6,obj.rd,obj.rs1,obj.im); }
+      else if (op === 'xori'){ fmt='I'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.im=imm(parts[3],addr); code=encodeI(0x13,4,obj.rd,obj.rs1,obj.im); }
+      else if (op === 'slli'){ fmt='I'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.im=imm(parts[3],addr)&31; code=encodeI(0x13,1,obj.rd,obj.rs1,obj.im); }
+      else if (op === 'srli'){ fmt='I'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.im=imm(parts[3],addr)&31; code=encodeI(0x13,5,obj.rd,obj.rs1,obj.im); }
+      else if (op === 'lw')  { fmt='I'; obj.rd=reg(parts[1]); obj.im=imm(parts[2],addr); obj.rs1=reg(parts[3]); code=encodeI(0x03,2,obj.rd,obj.rs1,obj.im); }
+      else if (op === 'sw')  { fmt='S'; obj.rs2=reg(parts[1]); obj.im=imm(parts[2],addr); obj.rs1=reg(parts[3]); code=encodeS(0x23,2,obj.rs1,obj.rs2,obj.im); }
+      else if (op === 'beq') { fmt='B'; obj.rs1=reg(parts[1]); obj.rs2=reg(parts[2]); obj.im=imm(parts[3],addr); code=encodeB(0x63,0,obj.rs1,obj.rs2,obj.im); }
+      else if (op === 'bne') { fmt='B'; obj.rs1=reg(parts[1]); obj.rs2=reg(parts[2]); obj.im=imm(parts[3],addr); code=encodeB(0x63,1,obj.rs1,obj.rs2,obj.im); }
+      else if (op === 'blt') { fmt='B'; obj.rs1=reg(parts[1]); obj.rs2=reg(parts[2]); obj.im=imm(parts[3],addr); code=encodeB(0x63,4,obj.rs1,obj.rs2,obj.im); }
+      else if (op === 'bge') { fmt='B'; obj.rs1=reg(parts[1]); obj.rs2=reg(parts[2]); obj.im=imm(parts[3],addr); code=encodeB(0x63,5,obj.rs1,obj.rs2,obj.im); }
+      else if (op === 'lui') { fmt='U'; obj.rd=reg(parts[1]); obj.im=(imm(parts[2],addr)<<12); code=encodeU(0x37,obj.rd,obj.im); }
+      else if (op === 'jal') { fmt='J'; obj.rd=reg(parts[1]); obj.im=imm(parts[2],addr); code=encodeJ(0x6f,obj.rd,obj.im); }
+      else if (op === 'jalr'){ fmt='I'; obj.rd=reg(parts[1]); obj.rs1=reg(parts[2]); obj.im=imm(parts[3]||'0',addr); code=encodeI(0x67,0,obj.rd,obj.rs1,obj.im); }
+      else if (op === 'ecall'){ fmt='I'; code=0x00000073; }
+      else throw new Error(`Unsupported instruction: ${op} (${line})`);
+      obj.fmt = fmt; obj.code = code;
+      instrs.push(obj);
+    });
+    outEl.textContent = `Assembled ${instrs.length} instructions.`;
+    render();
+  } catch (e) {
+    outEl.textContent = 'Assembler error: ' + e.message;
+  }
+}
+
+function step() {
+  if (halted) return false;
+  const idx = pc >>> 2;
+  if (idx < 0 || idx >= instrs.length) { halted = true; outEl.textContent = consoleBuf + '\n[halted]'; render(); return false; }
+  prevRegs.set(regs);
+  const ins = instrs[idx];
+  let nextPc = pc + 4;
+  const r = regs, dv = new DataView(mem.buffer);
+  switch (ins.op) {
+    case 'add': r[ins.rd] = (r[ins.rs1] + r[ins.rs2]) | 0; break;
+    case 'sub': r[ins.rd] = (r[ins.rs1] - r[ins.rs2]) | 0; break;
+    case 'and': r[ins.rd] = r[ins.rs1] & r[ins.rs2]; break;
+    case 'or':  r[ins.rd] = r[ins.rs1] | r[ins.rs2]; break;
+    case 'xor': r[ins.rd] = r[ins.rs1] ^ r[ins.rs2]; break;
+    case 'sll': r[ins.rd] = r[ins.rs1] << (r[ins.rs2] & 31); break;
+    case 'srl': r[ins.rd] = r[ins.rs1] >>> (r[ins.rs2] & 31); break;
+    case 'slt': r[ins.rd] = r[ins.rs1] < r[ins.rs2] ? 1 : 0; break;
+    case 'addi': r[ins.rd] = (r[ins.rs1] + ins.im) | 0; break;
+    case 'andi': r[ins.rd] = r[ins.rs1] & ins.im; break;
+    case 'ori':  r[ins.rd] = r[ins.rs1] | ins.im; break;
+    case 'xori': r[ins.rd] = r[ins.rs1] ^ ins.im; break;
+    case 'slli': r[ins.rd] = r[ins.rs1] << ins.im; break;
+    case 'srli': r[ins.rd] = r[ins.rs1] >>> ins.im; break;
+    case 'lw': { const a = (r[ins.rs1] + ins.im) >>> 0; if (a+4 <= mem.length) r[ins.rd] = dv.getInt32(a, true); break; }
+    case 'sw': { const a = (r[ins.rs1] + ins.im) >>> 0; if (a+4 <= mem.length) dv.setInt32(a, r[ins.rs2], true); break; }
+    case 'beq': if (r[ins.rs1] === r[ins.rs2]) nextPc = pc + ins.im; break;
+    case 'bne': if (r[ins.rs1] !== r[ins.rs2]) nextPc = pc + ins.im; break;
+    case 'blt': if (r[ins.rs1] < r[ins.rs2]) nextPc = pc + ins.im; break;
+    case 'bge': if (r[ins.rs1] >= r[ins.rs2]) nextPc = pc + ins.im; break;
+    case 'lui': r[ins.rd] = ins.im | 0; break;
+    case 'jal': r[ins.rd] = pc + 4; nextPc = pc + ins.im; break;
+    case 'jalr': { const t = (r[ins.rs1] + ins.im) & ~1; r[ins.rd] = pc + 4; nextPc = t; break; }
+    case 'ecall':
+      if (r[17] === 1) { consoleBuf += r[10] + '\n'; outEl.textContent = consoleBuf; }
+      else if (r[17] === 10) { halted = true; consoleBuf += '[exit]'; outEl.textContent = consoleBuf; }
+      break;
+  }
+  r[0] = 0;
+  pc = nextPc;
+  cycles++;
+  return true;
+}
+
+function render() {
+  infoEl.textContent = `PC: ${hex32(pc)} | Cycles: ${cycles}${halted ? ' | HALTED' : ''}`;
+  document.getElementById('regs').innerHTML = ABI.map((n,i) =>
+    `<div class="reg${regs[i]!==prevRegs[i]?' changed':''}"><span>x${i} (${n})</span><span>${regs[i]} (${hex32(regs[i])})</span></div>`
+  ).join('');
+  document.getElementById('encBody').innerHTML = instrs.map(ins =>
+    `<tr class="${ins.addr===pc?'pc-row':''}"><td>${hex32(ins.addr)}</td><td>${hex32(ins.code)}</td><td>${ins.fmt}</td><td>${ins.raw}</td></tr>`
+  ).join('');
+  const dv = new DataView(mem.buffer);
+  let mHtml = '';
+  for (let a = 0; a < 128; a += 16) {
+    mHtml += `<tr><td>${hex32(a)}</td><td>${hex32(dv.getUint32(a,true))}</td><td>${hex32(dv.getUint32(a+4,true))}</td><td>${hex32(dv.getUint32(a+8,true))}</td><td>${hex32(dv.getUint32(a+12,true))}</td></tr>`;
+  }
+  document.getElementById('memBody').innerHTML = mHtml;
+}
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.pane').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById('pane-' + b.dataset.t).classList.add('active');
+});
+document.getElementById('asmBtn').onclick = assemble;
+document.getElementById('resetBtn').onclick = assemble;
+document.getElementById('stepBtn').onclick = () => { step(); render(); };
+document.getElementById('runBtn').onclick = () => {
+  let guard = 0;
+  while (!halted && guard++ < 50000) step();
+  if (guard >= 50000) outEl.textContent += '\n[stopped: 50k cycle limit]';
+  render();
+};
+document.getElementById('preset').onchange = (e) => { srcEl.value = PRESETS[e.target.value]; assemble(); };
+srcEl.value = PRESETS.fib;
+assemble();
+</script>
+</body>
+</html>

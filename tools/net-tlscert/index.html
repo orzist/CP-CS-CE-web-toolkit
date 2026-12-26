@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenSSL &amp; TLS Toolkit</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:14px;margin:0}input,button{font-family:var(--mono);font-size:12.5px;padding:4px 8px;border:1px solid var(--border);border-radius:2px;background:#fff;color:#111}
+button{cursor:pointer}button.primary{background:#111;color:#fff;border-color:#111}
+.wrap{max-width:920px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:12px}
+pre{margin:0;padding:12px;background:var(--alt);border:1px solid var(--border);white-space:pre-wrap;line-height:1.55}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] input,html[data-theme="dark"] button{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}
+html[data-theme="dark"] button.primary{background:#e5e5e5!important;color:#121212!important}html[data-theme="dark"] pre,html[data-theme="dark"] header{background:#161616!important}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>OpenSSL &amp; TLS Command Generator</h1>
+<label>Domain <input id="dom" value="example.local" style="width:180px"></label>
+<label>Port <input id="port" value="443" style="width:70px"></label>
+<label>Days <input id="days" value="365" style="width:70px"></label>
+<button id="btn" class="primary">Update</button>
+</header>
+<div class="wrap"><pre id="out"></pre></div>
+<script>
+function run(){
+  const d=document.getElementById('dom').value.trim()||'example.local';
+  const p=document.getElementById('port').value.trim()||'443';
+  const days=document.getElementById('days').value.trim()||'365';
+  document.getElementById('out').textContent=[
+    `# Generate self-signed Ed25519 or RSA cert with SAN`,
+    `openssl req -x509 -newkey rsa:2048 -nodes -keyout ${d}.key -out ${d}.crt -days ${days} \\`,
+    `  -subj "/CN=${d}" -addext "subjectAltName=DNS:${d},DNS:*.${d}"`,
+    ``,
+    `# Inspect certificate fields & expiry`,
+    `openssl x509 -in ${d}.crt -noout -subject -issuer -dates -ext subjectAltName`,
+    ``,
+    `# Probe live TLS handshake & certificate chain`,
+    `openssl s_client -connect ${d}:${p} -servername ${d} -showcerts </dev/null 2>/dev/null | openssl x509 -noout -dates -issuer`,
+    ``,
+    `# Verify key matches cert (hashes must match)`,
+    `openssl x509 -noout -modulus -in ${d}.crt | openssl sha256`,
+    `openssl rsa  -noout -modulus -in ${d}.key | openssl sha256`
+  ].join('\n');
+}
+document.getElementById('btn').onclick=run;
+['dom','port','days'].forEach(id=>document.getElementById(id).oninput=run);run();
+</script></body></html>

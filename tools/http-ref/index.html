@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HTTP &amp; DNS Reference</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--soft:#e2e2e2;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h1{font-size:14px;margin:0}input{font-family:var(--mono);font-size:12.5px;padding:4px 8px;border:1px solid var(--border);border-radius:2px;background:#fff;color:#111;width:240px}
+.wrap{max-width:940px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:18px}
+h2{font-size:12.5px;margin:0 0 8px;padding-bottom:4px;border-bottom:1px solid var(--border);text-transform:uppercase;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:5px 8px;border-bottom:1px solid var(--soft);text-align:left}
+th{background:var(--alt);border-bottom:1px solid var(--border);color:var(--muted)}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;--soft:#2a2a2a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] input{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}html[data-theme="dark"] th,html[data-theme="dark"] header{background:#161616!important}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>HTTP Status &amp; DNS Record Reference</h1><input id="q" placeholder="filter code, header, record..."></header>
+<div class="wrap">
+<div><h2>HTTP Status Codes</h2><table><tbody id="http"></tbody></table></div>
+<div><h2>DNS Record Types</h2><table><tbody id="dns"></tbody></table></div>
+<div><h2>Security / Isolation Headers</h2><table><tbody id="hdr"></tbody></table></div>
+</div>
+<script>
+const HTTP=[[101,'Switching Protocols','WebSocket upgrade'],[200,'OK','Standard success'],[201,'Created','Resource created'],[204,'No Content','Success, empty body'],[301,'Moved Permanently','Permanent redirect'],[302,'Found','Temporary redirect'],[304,'Not Modified','Use cached copy (ETag/IMS)'],[307,'Temporary Redirect','Keep HTTP method'],[308,'Permanent Redirect','Keep HTTP method'],[400,'Bad Request','Malformed syntax'],[401,'Unauthorized','Authentication required'],[403,'Forbidden','Authenticated but denied'],[404,'Not Found','Missing resource'],[405,'Method Not Allowed','Wrong verb'],[409,'Conflict','State conflict'],[413,'Payload Too Large','Body limit exceeded'],[429,'Too Many Requests','Rate limited'],[500,'Internal Server Error','Server crash/exception'],[502,'Bad Gateway','Upstream invalid response'],[503,'Service Unavailable','Overloaded/maintenance'],[504,'Gateway Timeout','Upstream timeout']];
+const DNS=[['A','IPv4 address mapping'],['AAAA','IPv6 address mapping'],['CNAME','Canonical alias'],['MX','Mail exchanger + priority'],['TXT','Arbitrary text (SPF, DKIM, verification)'],['NS','Authoritative nameserver'],['PTR','Reverse DNS (IP -> hostname)'],['SOA','Zone authority metadata'],['SRV','Service discovery (_svc._proto.name)'],['CAA','Allowed TLS certificate authorities']];
+const HDR=[['Cache-Control','Caching rules (no-cache, max-age, immutable)'],['Content-Security-Policy','Restrict script/img/frame origins'],['Strict-Transport-Security','Force HTTPS (HSTS)'],['Cross-Origin-Opener-Policy','Isolate browsing context (same-origin)'],['Cross-Origin-Embedder-Policy','Required with COOP for SharedArrayBuffer'],['X-Content-Type-Options','nosniff MIME confusion protection'],['Referrer-Policy','Control Referer header leakage']];
+function render(){
+  const q=document.getElementById('q').value.toLowerCase();
+  const f=arr=>arr.filter(r=>!q||r.join(' ').toLowerCase().includes(q));
+  document.getElementById('http').innerHTML=f(HTTP).map(([c,n,d])=>`<tr><td style="width:60px"><strong>${c}</strong></td><td style="width:200px">${n}</td><td>${d}</td></tr>`).join('');
+  document.getElementById('dns').innerHTML=f(DNS).map(([t,d])=>`<tr><td style="width:80px"><strong>${t}</strong></td><td>${d}</td></tr>`).join('');
+  document.getElementById('hdr').innerHTML=f(HDR).map(([k,d])=>`<tr><td style="width:260px"><strong>${k}</strong></td><td>${d}</td></tr>`).join('');
+}
+document.getElementById('q').oninput=render;render();
+</script></body></html>

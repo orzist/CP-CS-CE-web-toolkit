@@ -1,0 +1,7 @@
+node_modules/
+.venv-jl/
+.src-it-tools/
+scripts/*.zip
+.DS_Store
+Thumbs.db
+*.log

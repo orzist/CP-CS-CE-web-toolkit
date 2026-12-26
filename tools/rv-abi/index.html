@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RISC-V ABI / CSR / Syscalls</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--soft:#e2e2e2;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:14px;margin:0}input{font-family:var(--mono);font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:2px;background:#fff;color:#111;width:220px}
+.wrap{max-width:960px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:18px}
+h2{font-size:12.5px;margin:0 0 8px;padding-bottom:4px;border-bottom:1px solid var(--border);text-transform:uppercase;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:4px 8px;border-bottom:1px solid var(--soft);text-align:left}
+th{background:var(--alt);border-bottom:1px solid var(--border);color:var(--muted)}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;--soft:#2a2a2a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] input{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}html[data-theme="dark"] th,html[data-theme="dark"] header{background:#161616!important}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>RISC-V ABI / CSR / Linux Syscalls</h1><input id="q" placeholder="filter reg, csr, syscall..."></header>
+<div class="wrap">
+<div><h2>Integer Register ABI</h2><table><thead><tr><th>Reg</th><th>ABI</th><th>Description</th><th>Saver</th></tr></thead><tbody id="regs"></tbody></table></div>
+<div><h2>Privileged CSRs</h2><table><thead><tr><th>Addr</th><th>Name</th><th>Purpose</th></tr></thead><tbody id="csrs"></tbody></table></div>
+<div><h2>Common RISC-V Linux Syscalls (a7)</h2><table><thead><tr><th>a7</th><th>Name</th><th>Args</th></tr></thead><tbody id="sys"></tbody></table></div>
+</div>
+<script>
+const REGS=[['x0','zero','Hardwired zero','—'],['x1','ra','Return address','Caller'],['x2','sp','Stack pointer','Callee'],['x3','gp','Global pointer','—'],['x4','tp','Thread pointer','—'],['x5-x7','t0-t2','Temporaries','Caller'],['x8','s0/fp','Saved reg / frame ptr','Callee'],['x9','s1','Saved register','Callee'],['x10-x11','a0-a1','Args / return values','Caller'],['x12-x17','a2-a7','Function args (a7=syscall)','Caller'],['x18-x27','s2-s11','Saved registers','Callee'],['x28-x31','t3-t6','Temporaries','Caller']];
+const CSRS=[['0x300','mstatus','Machine status (MIE, MPP, MPIE)'],['0x304','mie','Machine interrupt enable'],['0x305','mtvec','Machine trap-handler base address'],['0x340','mscratch','Scratch register for trap handlers'],['0x341','mepc','Machine exception program counter'],['0x342','mcause','Machine trap cause (interrupt bit + code)'],['0x343','mtval','Bad address or instruction on trap'],['0x344','mip','Machine interrupt pending'],['0x180','satp','Supervisor addr translation (Sv32/Sv39/Sv48)'],['0xF14','mhartid','Hardware thread ID']];
+const SYS=[[56,'openat','dirfd, path, flags, mode'],[57,'close','fd'],[63,'read','fd, buf, count'],[64,'write','fd, buf, count'],[93,'exit','status'],[94,'exit_group','status'],[172,'getpid','—'],[214,'brk','addr'],[222,'mmap','addr, len, prot, flags, fd, off']];
+function render(){
+  const q=document.getElementById('q').value.toLowerCase();
+  const f=a=>a.filter(r=>!q||r.join(' ').toLowerCase().includes(q));
+  document.getElementById('regs').innerHTML=f(REGS).map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+  document.getElementById('csrs').innerHTML=f(CSRS).map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+  document.getElementById('sys').innerHTML=f(SYS).map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+}
+document.getElementById('q').oninput=render;render();
+</script></body></html>

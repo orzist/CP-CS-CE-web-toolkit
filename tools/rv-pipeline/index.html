@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RISC-V 5-Stage Pipeline</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--soft:#e2e2e2;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:14px;margin:0}button{font-family:var(--mono);font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:2px;background:#fff;color:#111;cursor:pointer}
+button.primary{background:#111;color:#fff;border-color:#111}
+.wrap{max-width:980px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:12px}
+textarea{width:100%;padding:10px;border:1px solid var(--border);background:#fafafa;color:#111;font-family:var(--mono);font-size:12.5px}
+.tw{overflow-x:auto}table{border-collapse:collapse;font-size:11.5px;width:100%}
+th,td{padding:4px 6px;border:1px solid var(--soft);text-align:center}th{background:var(--alt);color:var(--muted)}
+td.ins{text-align:left;white-space:nowrap;font-weight:600}td.stall{background:#eee;color:#777}
+pre{margin:0;padding:10px;background:var(--alt);border:1px solid var(--border)}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;--soft:#2a2a2a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] button,html[data-theme="dark"] textarea{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}
+html[data-theme="dark"] button.primary{background:#e5e5e5!important;color:#121212!important}
+html[data-theme="dark"] th,html[data-theme="dark"] pre,html[data-theme="dark"] header{background:#161616!important}
+html[data-theme="dark"] td.stall{background:#252525;color:#888}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>5-Stage Pipeline (IF/ID/EX/MEM/WB)</h1>
+<label><input type="checkbox" id="fwd" checked> Data forwarding</label>
+<button id="btn" class="primary">Simulate</button>
+</header>
+<div class="wrap">
+<textarea id="src" rows="5">lw  t0, 0(sp)
+add t1, t0, t2
+sub t3, t1, t4
+sw  t3, 4(sp)</textarea>
+<pre id="sum"></pre>
+<div class="tw"><table id="tbl"></table></div>
+</div>
+<script>
+function parse(line){
+  const p=line.replace(/#.*/,'').replace(/,/g,' ').replace(/[()]/g,' ').trim().split(/\s+/).filter(Boolean);
+  if(!p.length)return null;const op=p[0].toLowerCase();
+  if(op==='sw'||op==='sh'||op==='sb')return{raw:line.trim(),op,rd:null,src:[p[1],p[3]].filter(Boolean),isLoad:false};
+  if(op==='lw'||op==='lh'||op==='lb')return{raw:line.trim(),op,rd:p[1],src:[p[3]].filter(Boolean),isLoad:true};
+  return{raw:line.trim(),op,rd:p[1],src:p.slice(2).filter(x=>!/^-?\d+$/.test(x)&&x!=='zero'&&x!=='x0'),isLoad:false};
+}
+function run(){
+  const fwd=document.getElementById('fwd').checked;
+  const ins=document.getElementById('src').value.split('\n').map(parse).filter(Boolean);
+  let stalls=0,rows=[],prevEnd=0,maxC=0;
+  let lastProd=[];
+  ins.forEach((cur,idx)=>{
+    let issue=idx===0?0:lastProd[idx-1].ifC+1;
+    let extra=0;
+    for(let j=Math.max(0,idx-2);j<idx;j++){
+      const pr=lastProd[j];
+      if(!pr.rd||pr.rd==='zero'||pr.rd==='x0')continue;
+      if(!cur.src.includes(pr.rd))continue;
+      if(fwd){
+        if(pr.isLoad&&issue+1===pr.exC+1)extra=Math.max(extra,1);
+      }else{
+        const need=pr.wbC;
+        const idC=issue+1;
+        if(idC<need)extra=Math.max(extra,need-idC);
+      }
+    }
+    const ifC=issue,idC=ifC+1+extra,exC=idC+1,memC=exC+1,wbC=memC+1;
+    stalls+=extra;maxC=Math.max(maxC,wbC);
+    const rec={...cur,ifC,idC,exC,memC,wbC,extra};
+    lastProd.push(rec);rows.push(rec);
+  });
+  let html='<thead><tr><th>Instruction</th>'+Array.from({length:maxC+1},(_,c)=>`<th>C${c+1}</th>`).join('')+'</tr></thead><tbody>';
+  rows.forEach(r=>{
+    html+=`<tr><td class="ins">${r.raw}</td>`;
+    for(let c=0;c<=maxC;c++){
+      if(c===r.ifC)html+='<td>IF</td>';
+      else if(c>r.ifC&&c<r.idC)html+='<td class="stall">--</td>';
+      else if(c===r.idC)html+='<td>ID</td>';
+      else if(c===r.exC)html+='<td>EX</td>';
+      else if(c===r.memC)html+='<td>MEM</td>';
+      else if(c===r.wbC)html+='<td>WB</td>';
+      else html+='<td></td>';
+    }
+    html+='</tr>';
+  });
+  document.getElementById('tbl').innerHTML=html+'</tbody>';
+  const total=maxC+1,cpi=ins.length?(total/ins.length).toFixed(2):'0';
+  document.getElementById('sum').textContent=`Instructions: ${ins.length} | Forwarding: ${fwd?'ON':'OFF'} | Stall cycles: ${stalls} | Total cycles: ${total} | CPI: ${cpi}`;
+}
+document.getElementById('btn').onclick=run;document.getElementById('fwd').onchange=run;run();
+</script></body></html>

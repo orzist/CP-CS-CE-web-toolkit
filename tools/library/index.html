@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Engineering Reference Library — orzist</title>
+  <style>
+    :root { --bg:#fff; --alt:#f6f6f6; --fg:#111; --muted:#555; --border:#ccc; --soft:#e2e2e2; --link:#0044cc; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:13.5px; overflow:auto; }
+    header { padding:10px 14px; background:var(--alt); border-bottom:1px solid var(--border); display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-family:var(--mono); }
+    h1 { font-size:14px; margin:0 8px 0 0; }
+    input { font-family:var(--mono); font-size:12.5px; padding:4px 8px; border:1px solid var(--border); border-radius:2px; background:#fff; color:#111; width:260px; }
+    .wrap { max-width:940px; margin:0 auto; padding:18px 14px 56px; }
+    h2 { font-family:var(--mono); font-size:13px; margin:22px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--border); text-transform:uppercase; color:var(--muted); }
+    ul { margin:0; padding-left:18px; line-height:1.7; }
+    a { color:var(--link); text-decoration:none; font-weight:500; }
+    a:hover { text-decoration:underline; }
+    .desc { color:var(--muted); font-size:12.5px; }
+    pre { background:var(--alt); border:1px solid var(--border); padding:10px 12px; overflow-x:auto; font-family:var(--mono); font-size:12px; line-height:1.5; }
+  </style>
+  <style id="orzist-dark-theme">
+    html[data-theme="dark"],html[data-theme="dark"] body { --bg:#121212; --alt:#1a1a1a; --fg:#e5e5e5; --muted:#999; --border:#3a3a3a; --soft:#2a2a2a; --link:#6ea8fe; background:#121212!important; color:#e5e5e5!important; }
+    html[data-theme="dark"] input { background:#1a1a1a!important; color:#e5e5e5!important; border-color:#3a3a3a!important; }
+    html[data-theme="dark"] pre,html[data-theme="dark"] header { background:#161616!important; border-color:#2e2e2e!important; }
+  </style>
+  <script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');}try{a(localStorage.getItem('orzist-theme')||'light');}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme);});})();</script>
+</head>
+<body>
+<header>
+  <h1>Reference Library (Primary Sources)</h1>
+  <input id="q" placeholder="filter resources..." />
+</header>
+<div class="wrap">
+  <section class="cat">
+    <h2>Linux Kernel &amp; Core Internals (Distro-Agnostic)</h2>
+    <ul>
+      <li><a href="https://docs.kernel.org/" target="_blank" rel="noopener">The Linux Kernel Documentation</a> <span class="desc">— official kernel docs (mm, scheduler, net, procfs, cgroups, eBPF)</span></li>
+      <li><a href="https://man7.org/linux/man-pages/" target="_blank" rel="noopener">Linux man-pages (man7.org)</a> <span class="desc">— syscalls (2), libc (3), filesystems (5), epoll, namespaces</span></li>
+      <li><a href="https://lwn.net/Kernel/" target="_blank" rel="noopener">LWN.net Kernel Index</a> <span class="desc">— authoritative deep dives on kernel changes</span></li>
+      <li><a href="https://www.brendangregg.com/linuxperf.html" target="_blank" rel="noopener">Linux Performance (Brendan Gregg)</a> <span class="desc">— perf, strace, eBPF, flamegraphs, USE method</span></li>
+      <li><a href="https://pages.cs.wisc.edu/~remzi/OSTEP/" target="_blank" rel="noopener">OSTEP</a> <span class="desc">— Operating Systems: Three Easy Pieces (virtualization, concurrency, persistence)</span></li>
+      <li><a href="https://ebpf.io/what-is-ebpf/" target="_blank" rel="noopener">eBPF Documentation</a> <span class="desc">— kernel tracing, XDP, networking</span></li>
+    </ul>
+  </section>
+
+  <section class="cat">
+    <h2>Networking &amp; Protocols</h2>
+    <ul>
+      <li><a href="https://www.rfc-editor.org/" target="_blank" rel="noopener">RFC Editor</a> <span class="desc">— primary protocol specs (RFC 791 IPv4, 9293 TCP, 8446 TLS 1.3, 9110 HTTP)</span></li>
+      <li><a href="https://beej.us/guide/bgnet/" target="_blank" rel="noopener">Beej's Guide to Network Programming</a> <span class="desc">— POSIX sockets in C</span></li>
+      <li><a href="https://hpbn.co/" target="_blank" rel="noopener">High Performance Browser Networking</a> <span class="desc">— TCP, TLS, HTTP/2, QUIC, latency fundamentals</span></li>
+      <li><a href="https://www.wireshark.org/docs/wsug_html_chunked/" target="_blank" rel="noopener">Wireshark User's Guide</a> <span class="desc">— packet dissection &amp; display filters</span></li>
+      <li><a href="https://www.tcpdump.org/manpages/pcap-filter.7.html" target="_blank" rel="noopener">pcap-filter(7)</a> <span class="desc">— BPF filter syntax for tcpdump</span></li>
+      <li><a href="https://www.wireguard.com/papers/wireguard.pdf" target="_blank" rel="noopener">WireGuard Whitepaper</a> <span class="desc">— Noise protocol &amp; kernel-space VPN design</span></li>
+    </ul>
+  </section>
+
+  <section class="cat">
+    <h2>Computer Architecture, CPU &amp; RISC-V</h2>
+    <ul>
+      <li><a href="https://riscv.org/technical/specifications/" target="_blank" rel="noopener">RISC-V ISA Specifications</a> <span class="desc">— official unprivileged &amp; privileged specs</span></li>
+      <li><a href="https://www.agner.org/optimize/" target="_blank" rel="noopener">Agner Fog's Optimization Manuals</a> <span class="desc">— microarchitecture, instruction tables, ABI</span></li>
+      <li><a href="https://godbolt.org/" target="_blank" rel="noopener">Compiler Explorer (Godbolt)</a> <span class="desc">— compare generated ASM across GCC/Clang/rustc</span></li>
+      <li><a href="https://www.nand2tetris.org/" target="_blank" rel="noopener">Nand2Tetris</a> <span class="desc">— Boolean logic → ALU → CPU → assembler → OS</span></li>
+      <li><a href="https://github.com/YosysHQ/yosys" target="_blank" rel="noopener">Yosys Open SYnthesis Suite</a> <span class="desc">— RTL/Verilog synthesis</span></li>
+      <li><a href="https://pdos.csail.mit.edu/6.1810/" target="_blank" rel="noopener">MIT 6.1810 (xv6-riscv)</a> <span class="desc">— Unix-like OS written in C for RISC-V</span></li>
+    </ul>
+  </section>
+
+  <section class="cat">
+    <h2>C++ / Python / Rust &amp; Compilers</h2>
+    <ul>
+      <li><a href="https://en.cppreference.com/" target="_blank" rel="noopener">cppreference</a> <span class="desc">— C and C++ standard reference</span></li>
+      <li><a href="https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines" target="_blank" rel="noopener">C++ Core Guidelines</a> <span class="desc">— modern safe C++ practices</span></li>
+      <li><a href="https://doc.rust-lang.org/book/" target="_blank" rel="noopener">The Rust Programming Language</a> <span class="desc">— ownership, lifetimes, traits</span></li>
+      <li><a href="https://doc.rust-lang.org/nomicon/" target="_blank" rel="noopener">The Rustonomicon</a> <span class="desc">— unsafe Rust, memory layout, atomics</span></li>
+      <li><a href="https://docs.python.org/3/" target="_blank" rel="noopener">Python 3 Official Docs</a> <span class="desc">— stdlib &amp; language spec</span></li>
+      <li><a href="https://missing.csail.mit.edu/" target="_blank" rel="noopener">MIT Missing Semester</a> <span class="desc">— shell, git, debugging, profiling</span></li>
+    </ul>
+  </section>
+
+  <section class="cat">
+    <h2>Algorithms &amp; Competitive Programming</h2>
+    <ul>
+      <li><a href="https://cp-algorithms.com/" target="_blank" rel="noopener">CP-Algorithms</a> <span class="desc">— graphs, DP, strings, algebra, geometry</span></li>
+      <li><a href="https://cses.fi/problemset/" target="_blank" rel="noopener">CSES Problem Set</a> <span class="desc">— essential problem collection</span></li>
+      <li><a href="https://usaco.guide/" target="_blank" rel="noopener">USACO Guide</a> <span class="desc">— structured progression</span></li>
+      <li><a href="https://codeforces.com/" target="_blank" rel="noopener">Codeforces</a> <span class="desc">— contests &amp; editorials</span></li>
+      <li><a href="https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/" target="_blank" rel="noopener">MIT 6.006 (OCW)</a> <span class="desc">— algorithms foundations</span></li>
+    </ul>
+  </section>
+
+  <h2>Offline Quick Card: Linux Kernel / Networking Debugging CLI</h2>
+  <pre>Processes &amp; CPU   : ps auxf | top -H | perf top | taskset -c 0 ./bin
+Memory &amp; I/O      : free -h | vmstat 1 | iostat -xz 1 | lsof -p &lt;PID&gt;
+Syscalls &amp; Kernel : strace -f -e trace=network,file &lt;cmd&gt; | dmesg -T | journalctl -xe
+Sockets &amp; Routes  : ss -tulnp | ss -ti | ip -c addr | ip route get 1.1.1.1 | ip neigh
+Packet Capture    : tcpdump -i any -nn -c 50 "port 443" | mtr -rwc 20 &lt;host&gt;
+DNS / HTTP Probe  : dig +trace &lt;domain&gt; | curl -sS -o /dev/null -w "%{http_code} ttfb=%{time_starttransfer}s\n" &lt;url&gt;</pre>
+
+  <h2>Offline Quick Card: RV32I Instruction Formats</h2>
+  <pre>R-type: [ funct7 (7) | rs2 (5) | rs1 (5) | funct3 (3) | rd (5) | opcode (7) ]  add, sub, and, or, xor, sll, srl, slt
+I-type: [ imm[11:0] (12)       | rs1 (5) | funct3 (3) | rd (5) | opcode (7) ]  addi, lw, jalr, ecall
+S-type: [ imm[11:5]  | rs2 (5) | rs1 (5) | funct3 (3) | imm[4:0] | opcode   ]  sw, sh, sb
+B-type: [ imm[12|10:5]| rs2    | rs1     | funct3     | imm[4:1|11]| opcode ]  beq, bne, blt, bge
+U-type: [ imm[31:12] (20)                             | rd (5) | opcode (7) ]  lui, auipc
+J-type: [ imm[20|10:1|11|19:12] (20)                  | rd (5) | opcode (7) ]  jal</pre>
+
+  <h2>Offline Quick Card: TCP Connection Lifecycle</h2>
+  <pre>3-way handshake : CLIENT --SYN--> SERVER --SYN,ACK--> CLIENT --ACK--> ESTABLISHED
+Teardown        : FIN -> FIN_WAIT_1 -> ACK -> FIN_WAIT_2 -> FIN -> TIME_WAIT (2*MSL) -> CLOSED
+Common states   : LISTEN | SYN_SENT | SYN_RECV | ESTABLISHED | CLOSE_WAIT | TIME_WAIT</pre>
+</div>
+<script>
+document.getElementById('q').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  document.querySelectorAll('.cat li').forEach(li => {
+    li.style.display = (!q || li.textContent.toLowerCase().includes(q)) ? '' : 'none';
+  });
+});
+</script>
+</body>
+</html>

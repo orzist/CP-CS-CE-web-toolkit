@@ -1,0 +1,205 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Subnet / CIDR Calculator</title>
+  <style>
+    :root { --bg:#fff; --alt:#f6f6f6; --fg:#111; --muted:#555; --border:#ccc; --soft:#e2e2e2; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:var(--mono); font-size:13px; overflow:auto; }
+    header { padding:10px 14px; background:var(--alt); border-bottom:1px solid var(--border); display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    h1 { font-size:14px; margin:0 8px 0 0; }
+    input,select,button { font-family:var(--mono); font-size:12.5px; padding:4px 8px; border:1px solid var(--border); border-radius:2px; background:#fff; color:#111; }
+    button { cursor:pointer; }
+    button:hover { background:#eee; }
+    button.primary { background:#111; color:#fff; border-color:#111; }
+    .wrap { max-width:900px; margin:0 auto; padding:18px 14px 40px; }
+    .err { color:#cf222e; font-size:12px; margin-bottom:10px; display:none; }
+    table { width:100%; border-collapse:collapse; margin-bottom:18px; font-size:12.5px; }
+    th,td { padding:6px 10px; border-bottom:1px solid var(--soft); text-align:left; vertical-align:top; word-break:break-word; }
+    th { background:var(--alt); border-bottom:1px solid var(--border); width:200px; color:var(--muted); font-weight:600; }
+    h2 { font-size:13px; margin:20px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--border); text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+    .table-wrap { width:100%; overflow-x:auto; }
+    .bin { font-size:11.5px; color:var(--muted); }
+    .presets { display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; }
+  </style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"], html[data-theme="dark"] body {
+  --bg: #121212;
+  --alt: #1a1a1a;
+  --panel: #1a1a1a;
+  --fg: #e5e5e5;
+  --text: #e5e5e5;
+  --muted: #999999;
+  --border: #3a3a3a;
+  --soft: #2a2a2a;
+  --accent: #e5e5e5;
+  --accent-hover: #cccccc;
+  background: #121212 !important;
+  color: #e5e5e5 !important;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] button,
+html[data-theme="dark"] textarea {
+  background: #1a1a1a !important;
+  color: #e5e5e5 !important;
+  border-color: #3a3a3a !important;
+}
+html[data-theme="dark"] button.primary,
+html[data-theme="dark"] button.active {
+  background: #e5e5e5 !important;
+  color: #121212 !important;
+  border-color: #e5e5e5 !important;
+}
+html[data-theme="dark"] section,
+html[data-theme="dark"] pre,
+html[data-theme="dark"] table th,
+html[data-theme="dark"] table td,
+html[data-theme="dark"] .preview-wrap,
+html[data-theme="dark"] article,
+html[data-theme="dark"] .paper-wrap,
+html[data-theme="dark"] header,
+html[data-theme="dark"] footer,
+html[data-theme="dark"] .pane-header {
+  background-color: #161616 !important;
+  color: #e5e5e5 !important;
+  border-color: #2e2e2e !important;
+}
+html[data-theme="dark"] #lines {
+  background: #1a1a1a !important;
+  color: #777777 !important;
+}
+html[data-theme="dark"] .canvas-wrap.light {
+  background-color: #1a1a1a !important;
+}
+html[data-theme="dark"] #preview svg,
+html[data-theme="dark"] .katex {
+  color: #e5e5e5;
+}
+</style>
+<script>
+(function(){
+  function apply(t){
+    document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+  }
+  try { apply(localStorage.getItem('orzist-theme') || 'light'); } catch(_) {}
+  window.addEventListener('message', function(e){
+    if (e.data && e.data.type === 'orzist-theme') apply(e.data.theme);
+  });
+})();
+</script>
+</head>
+<body>
+<header>
+  <h1>IPv4 / CIDR</h1>
+  <input id="cidr" value="192.168.1.10/24" placeholder="e.g. 10.0.0.1/24" style="width:190px" />
+  <button id="calcBtn" class="primary">Calculate</button>
+  <label style="font-size:12px;color:var(--muted)">Split to /<input id="splitPrefix" type="number" min="1" max="32" value="26" style="width:52px" /></label>
+  <div class="presets">
+    <button data-p="10.0.0.1/8">10/8</button>
+    <button data-p="172.16.0.1/16">172.16/16</button>
+    <button data-p="192.168.1.0/24">192.168.1/24</button>
+    <button data-p="192.168.1.0/28">192.168.1/28</button>
+  </div>
+</header>
+<div class="wrap">
+  <div id="err" class="err"></div>
+  <h2>Network Summary</h2>
+  <div class="table-wrap"><table id="summary"></table></div>
+  <h2>Subnet Split (<span id="splitCount">0</span>)</h2>
+  <div class="table-wrap"><table id="splits"></table></div>
+</div>
+<script>
+const toInt = ip => ip.split('.').reduce((a,b) => ((a<<8) + (+b)) >>> 0, 0);
+const toIp = n => [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.');
+const toBin = n => [24,16,8,0].map(s => ((n>>>s)&255).toString(2).padStart(8,'0')).join('.');
+const toHex = n => '0x' + (n>>>0).toString(16).padStart(8,'0').toUpperCase();
+
+function classify(ipInt) {
+  const a = (ipInt>>>24)&255, b = (ipInt>>>16)&255;
+  if (a === 10) return 'Private (RFC 1918)';
+  if (a === 172 && b >= 16 && b <= 31) return 'Private (RFC 1918)';
+  if (a === 192 && b === 168) return 'Private (RFC 1918)';
+  if (a === 127) return 'Loopback (RFC 1122)';
+  if (a === 169 && b === 254) return 'Link-Local (RFC 3927)';
+  if (a === 100 && b >= 64 && b <= 127) return 'CGNAT (RFC 6598)';
+  if (a >= 224 && a <= 239) return 'Multicast';
+  if (a >= 240) return 'Reserved';
+  return 'Public / Global';
+}
+
+function parseCidr(s) {
+  const m = s.trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/);
+  if (!m) throw new Error('Invalid IPv4/CIDR format');
+  const octs = m.slice(1,5).map(Number);
+  if (octs.some(x => x < 0 || x > 255)) throw new Error('Octet out of range (0-255)');
+  const prefix = m[5] === undefined ? 32 : Number(m[5]);
+  if (prefix < 0 || prefix > 32) throw new Error('Prefix must be 0-32');
+  return { ip: toInt(octs.join('.')), prefix };
+}
+
+function render() {
+  const errEl = document.getElementById('err');
+  const sumEl = document.getElementById('summary');
+  const splEl = document.getElementById('splits');
+  try {
+    const { ip, prefix } = parseCidr(document.getElementById('cidr').value);
+    errEl.style.display = 'none';
+    const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+    const wildcard = (~mask) >>> 0;
+    const net = (ip & mask) >>> 0;
+    const bcast = (net | wildcard) >>> 0;
+    const total = prefix === 0 ? 4294967296 : Math.pow(2, 32 - prefix);
+    const usable = prefix >= 31 ? total : Math.max(0, total - 2);
+    const first = prefix >= 31 ? net : (net + 1) >>> 0;
+    const last = prefix >= 31 ? bcast : (bcast - 1) >>> 0;
+
+    const rows = [
+      ['Input IP', `${toIp(ip)}  <span class="bin">${toBin(ip)}</span> (${toHex(ip)})`],
+      ['CIDR', `${toIp(net)}/${prefix}`],
+      ['Subnet Mask', `${toIp(mask)}  <span class="bin">${toBin(mask)}</span>`],
+      ['Wildcard Mask', `${toIp(wildcard)}  <span class="bin">${toBin(wildcard)}</span>`],
+      ['Network Address', `${toIp(net)}`],
+      ['Broadcast Address', `${toIp(bcast)}`],
+      ['Usable Range', `${toIp(first)} â€” ${toIp(last)}`],
+      ['Total / Usable', `${total.toLocaleString()} / ${usable.toLocaleString()}`],
+      ['Classification', classify(ip)],
+    ];
+    sumEl.innerHTML = rows.map(([k,v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('');
+
+    const sp = Math.max(prefix, Math.min(32, Number(document.getElementById('splitPrefix').value) || prefix));
+    const count = Math.pow(2, sp - prefix);
+    document.getElementById('splitCount').textContent = count > 256 ? `${count.toLocaleString()} (showing first 256)` : count;
+    const step = Math.pow(2, 32 - sp);
+    const show = Math.min(count, 256);
+    let html = '<tr><th style="width:44px">#</th><th>Network</th><th>Range</th><th>Broadcast</th></tr>';
+    for (let i = 0; i < show; i++) {
+      const sn = (net + i * step) >>> 0;
+      const sb = (sn + step - 1) >>> 0;
+      const sf = sp >= 31 ? sn : (sn + 1) >>> 0;
+      const sl = sp >= 31 ? sb : (sb - 1) >>> 0;
+      html += `<tr><td>${i+1}</td><td>${toIp(sn)}/${sp}</td><td>${toIp(sf)} - ${toIp(sl)}</td><td>${toIp(sb)}</td></tr>`;
+    }
+    splEl.innerHTML = html;
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.style.display = 'block';
+  }
+}
+
+document.getElementById('calcBtn').onclick = render;
+document.getElementById('cidr').addEventListener('keydown', e => { if (e.key === 'Enter') render(); });
+document.getElementById('splitPrefix').addEventListener('change', render);
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+  document.getElementById('cidr').value = b.dataset.p;
+  const p = Number(b.dataset.p.split('/')[1]);
+  document.getElementById('splitPrefix').value = Math.min(32, p + 2);
+  render();
+});
+render();
+</script>
+</body>
+</html>
+

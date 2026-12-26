@@ -1,0 +1,366 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Graphviz Editor (WASM)</title>
+  <style>
+    :root {
+      --bg: #f6f6f6;
+      --panel: #ffffff;
+      --border: #cccccc;
+      --text: #111111;
+      --muted: #555555;
+      --accent: #111111;
+      --accent-hover: #333333;
+      --err: #cf222e;
+      --ok: #1a7f37;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    .app { display: flex; flex-direction: column; height: 100vh; width: 100%; overflow: hidden; }
+    header {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .badge { font-size: 11px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 2px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-weight: 400; }
+    select, button {
+      background: #ffffff; color: var(--text); border: 1px solid var(--border);
+      padding: 4px 8px; border-radius: 2px; font-size: 12px; font-family: ui-monospace, Consolas, monospace; cursor: pointer;
+    }
+    button:hover, select:hover { background: #eeeeee; }
+    button.primary { background: #111111; color: #ffffff; border-color: #111111; font-weight: 600; }
+    button.primary:hover { background: #333333; }
+    .spacer { flex: 1; }
+    .status { font-size: 12px; color: var(--muted); }
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--err); }
+    main { flex: 1; display: grid; grid-template-columns: minmax(260px, 40%) minmax(0, 1fr); min-height: 0; min-width: 0; overflow: hidden; }
+    .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+    .pane-left { border-right: 1px solid var(--border); background: var(--panel); }
+    textarea {
+      flex: 1; width: 100%; border: 0; resize: none; padding: 12px;
+      background: #fafafa; color: #111111; outline: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.5;
+    }
+    .error-bar {
+      display: none; padding: 8px 14px; font-size: 12px; font-family: monospace;
+      color: var(--err); background: rgba(255,107,107,.1); border-top: 1px solid rgba(255,107,107,.3);
+      white-space: pre-wrap; max-height: 120px; overflow: auto;
+    }
+    .canvas-wrap {
+      flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center;
+      padding: 20px; background: #1a1a1a;
+    }
+    .canvas-wrap.light { background-color: #ffffff; }
+    #output svg { max-width: 100%; height: auto; }
+    @media (max-width: 780px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 42% 58%; }
+      .pane-left { border-right: 0; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"], html[data-theme="dark"] body {
+  --bg: #121212;
+  --alt: #1a1a1a;
+  --panel: #1a1a1a;
+  --fg: #e5e5e5;
+  --text: #e5e5e5;
+  --muted: #999999;
+  --border: #3a3a3a;
+  --soft: #2a2a2a;
+  --accent: #e5e5e5;
+  --accent-hover: #cccccc;
+  background: #121212 !important;
+  color: #e5e5e5 !important;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] button,
+html[data-theme="dark"] textarea {
+  background: #1a1a1a !important;
+  color: #e5e5e5 !important;
+  border-color: #3a3a3a !important;
+}
+html[data-theme="dark"] button.primary,
+html[data-theme="dark"] button.active {
+  background: #e5e5e5 !important;
+  color: #121212 !important;
+  border-color: #e5e5e5 !important;
+}
+html[data-theme="dark"] section,
+html[data-theme="dark"] pre,
+html[data-theme="dark"] table th,
+html[data-theme="dark"] table td,
+html[data-theme="dark"] .preview-wrap,
+html[data-theme="dark"] article,
+html[data-theme="dark"] .paper-wrap,
+html[data-theme="dark"] header,
+html[data-theme="dark"] footer,
+html[data-theme="dark"] .pane-header {
+  background-color: #161616 !important;
+  color: #e5e5e5 !important;
+  border-color: #2e2e2e !important;
+}
+html[data-theme="dark"] #lines {
+  background: #1a1a1a !important;
+  color: #777777 !important;
+}
+html[data-theme="dark"] .canvas-wrap.light {
+  background-color: #1a1a1a !important;
+}
+html[data-theme="dark"] #preview svg,
+html[data-theme="dark"] .katex {
+  color: #e5e5e5;
+}
+</style>
+<script>
+(function(){
+  function apply(t){
+    document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+  }
+  try { apply(localStorage.getItem('orzist-theme') || 'light'); } catch(_) {}
+  window.addEventListener('message', function(e){
+    if (e.data && e.data.type === 'orzist-theme') apply(e.data.theme);
+  });
+})();
+</script>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Graphviz <span class="badge">@viz-js/viz WASM</span></h1>
+    <select id="preset" title="Select preset">
+      <option value="flow">Preset: Flowchart</option>
+      <option value="fsm">Preset: Finite State Machine</option>
+      <option value="tree">Preset: Binary Tree</option>
+      <option value="arch">Preset: System Architecture</option>
+      <option value="graph">Preset: Undirected Graph</option>
+    </select>
+    <select id="engine" title="Layout Engine">
+      <option value="dot">dot</option>
+      <option value="neato">neato</option>
+      <option value="fdp">fdp</option>
+      <option value="sfdp">sfdp</option>
+      <option value="twopi">twopi</option>
+      <option value="circo">circo</option>
+    </select>
+    <button id="bgToggle" title="Toggle canvas background">Light bg</button>
+    <div class="spacer"></div>
+    <span id="status" class="status">Loading WASM...</span>
+    <button id="zoomOut">âˆ’</button>
+    <button id="zoomReset">100%</button>
+    <button id="zoomIn">+</button>
+    <button id="dlSvg">Export SVG</button>
+    <button id="dlPng" class="primary">Export PNG</button>
+  </header>
+  <main>
+    <section class="pane pane-left">
+      <textarea id="code" spellcheck="false" placeholder="Enter DOT source..."></textarea>
+      <div id="err" class="error-bar"></div>
+    </section>
+    <section class="pane">
+      <div id="canvasWrap" class="canvas-wrap light">
+        <div id="output"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="./viz-global.js"></script>
+<script>
+const PRESETS = {
+  flow: `digraph Flowchart {
+  rankdir=TB;
+  node [shape=box, style="rounded,filled", fillcolor="#eef2ff", color="#6366f1", fontname="Segoe UI"];
+  edge [color="#64748b", fontname="Segoe UI", fontsize=11];
+
+  Start [label="Start", shape=ellipse, fillcolor="#dcfce7", color="#22c55e"];
+  Input [label="Read Input"];
+  Check [label="Valid?", shape=diamond, fillcolor="#fef3c7", color="#f59e0b"];
+  Process [label="Run Algorithm"];
+  Err [label="Report Error", fillcolor="#fee2e2", color="#ef4444"];
+  End [label="End", shape=ellipse, fillcolor="#e2e8f0", color="#475569"];
+
+  Start -> Input -> Check;
+  Check -> Process [label="Yes"];
+  Check -> Err [label="No"];
+  Process -> End;
+  Err -> End;
+}`,
+  fsm: `digraph FSM {
+  rankdir=LR;
+  node [shape=circle, fontname="Segoe UI", style=filled, fillcolor="#f8fafc", color="#334155"];
+  S0 [label="S0"];
+  S1 [label="S1"];
+  S2 [label="S2", shape=doublecircle, fillcolor="#dcfce7", color="#16a34a"];
+  start [shape=point, width=0.15];
+
+  start -> S0;
+  S0 -> S1 [label="1"];
+  S0 -> S0 [label="0"];
+  S1 -> S2 [label="0"];
+  S1 -> S1 [label="1"];
+  S2 -> S0 [label="0"];
+  S2 -> S1 [label="1"];
+}`,
+  tree: `digraph BST {
+  node [shape=circle, style=filled, fillcolor="#dbeafe", color="#2563eb", fontname="Segoe UI"];
+  50 -> 30;
+  50 -> 70;
+  30 -> 20;
+  30 -> 40;
+  70 -> 60;
+  70 -> 80;
+  20 -> 10;
+  40 -> 35;
+  40 -> 45;
+}`,
+  arch: `digraph Architecture {
+  rankdir=LR;
+  fontname="Segoe UI";
+  node [shape=box, style="rounded,filled", fontname="Segoe UI", color="#475569"];
+
+  subgraph cluster_client {
+    label="Browser (Static Web)";
+    style=filled; fillcolor="#f1f5f9";
+    UI [label="Hub UI", fillcolor="#e0e7ff"];
+    CC [label="CyberChef", fillcolor="#fff"];
+    JL [label="JupyterLite", fillcolor="#fff"];
+    RP [label="Ripes WASM", fillcolor="#fff"];
+    Z3 [label="Z3 WASM", fillcolor="#fff"];
+    GV [label="Graphviz WASM", fillcolor="#fff"];
+    DJ [label="DigitalJS", fillcolor="#fff"];
+    IT [label="IT-Tools", fillcolor="#fff"];
+  }
+
+  UI -> CC; UI -> JL; UI -> RP; UI -> Z3; UI -> GV; UI -> DJ; UI -> IT;
+}`,
+  graph: `graph Network {
+  layout=neato;
+  node [shape=circle, style=filled, fillcolor="#fde68a", color="#b45309", fontname="Segoe UI"];
+  edge [color="#64748b", penwidth=1.5];
+  A -- B -- C -- D -- E -- A;
+  A -- C; B -- D; C -- E;
+  F [fillcolor="#a7f3d0", color="#047857"];
+  F -- A; F -- B; F -- C;
+}`
+};
+
+const codeEl = document.getElementById('code');
+const engineEl = document.getElementById('engine');
+const presetEl = document.getElementById('preset');
+const statusEl = document.getElementById('status');
+const errEl = document.getElementById('err');
+const outEl = document.getElementById('output');
+const wrapEl = document.getElementById('canvasWrap');
+
+let viz = null;
+let lastSvg = '';
+let scale = 1;
+let timer = null;
+
+function applyZoom() {
+  const svg = outEl.querySelector('svg');
+  if (svg) svg.style.transform = `scale(${scale})`;
+  if (svg) svg.style.transformOrigin = 'center center';
+  document.getElementById('zoomReset').textContent = `${Math.round(scale * 100)}%`;
+}
+
+function render() {
+  if (!viz) return;
+  const src = codeEl.value;
+  try {
+    const t0 = performance.now();
+    const svg = viz.renderSVGElement(src, { engine: engineEl.value });
+    const ms = Math.round(performance.now() - t0);
+    outEl.innerHTML = '';
+    outEl.appendChild(svg);
+    lastSvg = new XMLSerializer().serializeToString(svg);
+    errEl.style.display = 'none';
+    statusEl.textContent = `OK (${ms} ms)`;
+    statusEl.className = 'status ok';
+    applyZoom();
+  } catch (e) {
+    errEl.textContent = String(e.message || e);
+    errEl.style.display = 'block';
+    statusEl.textContent = 'DOT syntax error';
+    statusEl.className = 'status err';
+  }
+}
+
+function scheduleRender() {
+  clearTimeout(timer);
+  timer = setTimeout(render, 220);
+}
+
+codeEl.value = PRESETS.flow;
+codeEl.addEventListener('input', scheduleRender);
+engineEl.addEventListener('change', render);
+presetEl.addEventListener('change', () => {
+  codeEl.value = PRESETS[presetEl.value] || PRESETS.flow;
+  render();
+});
+document.getElementById('bgToggle').addEventListener('click', (e) => {
+  const light = wrapEl.classList.toggle('light');
+  e.target.textContent = light ? 'Light bg' : 'Dark bg';
+});
+document.getElementById('zoomIn').onclick = () => { scale = Math.min(3, scale + 0.15); applyZoom(); };
+document.getElementById('zoomOut').onclick = () => { scale = Math.max(0.25, scale - 0.15); applyZoom(); };
+document.getElementById('zoomReset').onclick = () => { scale = 1; applyZoom(); };
+
+document.getElementById('dlSvg').onclick = () => {
+  if (!lastSvg) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lastSvg], { type: 'image/svg+xml;charset=utf-8' }));
+  a.download = 'graphviz.svg';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+document.getElementById('dlPng').onclick = () => {
+  const svgEl = outEl.querySelector('svg');
+  if (!svgEl) return;
+  const clone = svgEl.cloneNode(true);
+  clone.style.transform = '';
+  const data = new XMLSerializer().serializeToString(clone);
+  const img = new Image();
+  const url = URL.createObjectURL(new Blob([data], { type: 'image/svg+xml;charset=utf-8' }));
+  img.onload = () => {
+    const pad = 24;
+    const w = (img.naturalWidth || 800) * 2;
+    const h = (img.naturalHeight || 600) * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = w + pad * 2;
+    canvas.height = h + pad * 2;
+    const ctx = canvas.getContext('2d');
+    if (wrapEl.classList.contains('light')) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.drawImage(img, pad, pad, w, h);
+    URL.revokeObjectURL(url);
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = 'graphviz.png';
+    a.click();
+  };
+  img.src = url;
+};
+
+Viz.instance().then(instance => {
+  viz = instance;
+  statusEl.textContent = 'Ready';
+  statusEl.className = 'status ok';
+  render();
+}).catch(err => {
+  statusEl.textContent = 'Failed to load WASM';
+  statusEl.className = 'status err';
+  errEl.textContent = String(err);
+  errEl.style.display = 'block';
+});
+</script>
+</body>
+</html>
+

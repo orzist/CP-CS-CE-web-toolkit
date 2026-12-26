@@ -1,0 +1,306 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Z3 SMT Solver (WASM)</title>
+  <script src="./coi-serviceworker.js"></script>
+  <style>
+    :root {
+      --bg: #f6f6f6;
+      --panel: #ffffff;
+      --border: #cccccc;
+      --text: #111111;
+      --muted: #555555;
+      --accent: #111111;
+      --accent-hover: #333333;
+      --ok: #1a7f37;
+      --warn: #9a6700;
+      --err: #cf222e;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    .app { display: flex; flex-direction: column; height: 100vh; width: 100%; overflow: hidden; }
+    header {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .badge { font-size: 11px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 2px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-weight: 400; }
+    select, button {
+      background: #ffffff; color: var(--text); border: 1px solid var(--border);
+      padding: 4px 8px; border-radius: 2px; font-size: 12px; font-family: ui-monospace, Consolas, monospace; cursor: pointer;
+    }
+    button:hover, select:hover { background: #eeeeee; }
+    button.primary { background: #111111; color: #ffffff; border-color: #111111; font-weight: 600; }
+    button.primary:hover { background: #333333; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .spacer { flex: 1; }
+    .status { font-size: 12px; color: var(--muted); }
+    .status.ok { color: var(--ok); }
+    .status.warn { color: var(--warn); }
+    .status.err { color: var(--err); }
+    .notice {
+      display: none; padding: 9px 14px; font-size: 12.5px;
+      background: rgba(251,191,36,.12); color: var(--warn); border-bottom: 1px solid rgba(251,191,36,.3);
+    }
+    main { flex: 1; display: grid; grid-template-columns: minmax(0, 55%) minmax(0, 45%); min-height: 0; min-width: 0; overflow: hidden; }
+    .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+    .pane-header {
+      padding: 7px 14px; font-size: 12px; color: var(--muted); background: var(--panel);
+      border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;
+    }
+    .pane-left { border-right: 1px solid var(--border); }
+    textarea, pre {
+      flex: 1; margin: 0; border: 0; resize: none; padding: 12px; overflow: auto;
+      background: #fafafa; color: #111111; outline: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.5;
+    }
+    pre { white-space: pre-wrap; word-break: break-word; background: #ffffff; }
+    @media (max-width: 780px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 55% 45%; }
+      .pane-left { border-right: 0; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"], html[data-theme="dark"] body {
+  --bg: #121212;
+  --alt: #1a1a1a;
+  --panel: #1a1a1a;
+  --fg: #e5e5e5;
+  --text: #e5e5e5;
+  --muted: #999999;
+  --border: #3a3a3a;
+  --soft: #2a2a2a;
+  --accent: #e5e5e5;
+  --accent-hover: #cccccc;
+  background: #121212 !important;
+  color: #e5e5e5 !important;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] button,
+html[data-theme="dark"] textarea {
+  background: #1a1a1a !important;
+  color: #e5e5e5 !important;
+  border-color: #3a3a3a !important;
+}
+html[data-theme="dark"] button.primary,
+html[data-theme="dark"] button.active {
+  background: #e5e5e5 !important;
+  color: #121212 !important;
+  border-color: #e5e5e5 !important;
+}
+html[data-theme="dark"] section,
+html[data-theme="dark"] pre,
+html[data-theme="dark"] table th,
+html[data-theme="dark"] table td,
+html[data-theme="dark"] .preview-wrap,
+html[data-theme="dark"] article,
+html[data-theme="dark"] .paper-wrap,
+html[data-theme="dark"] header,
+html[data-theme="dark"] footer,
+html[data-theme="dark"] .pane-header {
+  background-color: #161616 !important;
+  color: #e5e5e5 !important;
+  border-color: #2e2e2e !important;
+}
+html[data-theme="dark"] #lines {
+  background: #1a1a1a !important;
+  color: #777777 !important;
+}
+html[data-theme="dark"] .canvas-wrap.light {
+  background-color: #1a1a1a !important;
+}
+html[data-theme="dark"] #preview svg,
+html[data-theme="dark"] .katex {
+  color: #e5e5e5;
+}
+</style>
+<script>
+(function(){
+  function apply(t){
+    document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+  }
+  try { apply(localStorage.getItem('orzist-theme') || 'light'); } catch(_) {}
+  window.addEventListener('message', function(e){
+    if (e.data && e.data.type === 'orzist-theme') apply(e.data.theme);
+  });
+})();
+</script>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Z3 Theorem Prover <span class="badge">SMT-LIB2 WASM</span></h1>
+    <select id="preset">
+      <option value="linear">Preset: Linear System</option>
+      <option value="nqueens">Preset: 4-Queens</option>
+      <option value="bv">Preset: Bit-Vector (x &amp; (x - 1) == 0)</option>
+      <option value="graph">Preset: Graph 3-Coloring</option>
+      <option value="logic">Preset: Prove De Morgan</option>
+    </select>
+    <button id="runBtn" class="primary" disabled>Run (Ctrl+Enter)</button>
+    <button id="clearBtn">Clear</button>
+    <div class="spacer"></div>
+    <span id="status" class="status">Initializing Z3 WASM...</span>
+  </header>
+  <div id="coiNotice" class="notice">
+    Cross-Origin Isolation is disabled (COOP/COEP headers are required for Z3 WASM <code>SharedArrayBuffer</code>). Serve via <code>scripts/serve.py</code> or let <code>coi-serviceworker.js</code> register and reload.
+  </div>
+  <main>
+    <section class="pane pane-left">
+      <div class="pane-header"><span>SMT-LIB2 Input</span><span>Ctrl+Enter to run</span></div>
+      <textarea id="code" spellcheck="false"></textarea>
+    </section>
+    <section class="pane">
+      <div class="pane-header"><span>Z3 Output</span><span id="timing"></span></div>
+      <pre id="output">Ready for SMT-LIB2 input...</pre>
+    </section>
+  </main>
+</div>
+
+<script src="./z3-built.js"></script>
+<script>
+const PRESETS = {
+  linear: `; Integer linear system
+(declare-const x Int)
+(declare-const y Int)
+(declare-const z Int)
+
+(assert (= (+ x y z) 10))
+(assert (= (- (* 2 x) y) 3))
+(assert (> z 1))
+(assert (> y 0))
+
+(check-sat)
+(get-model)`,
+  nqueens: `; 4-Queens problem
+(declare-const q0 Int)
+(declare-const q1 Int)
+(declare-const q2 Int)
+(declare-const q3 Int)
+
+(assert (and (>= q0 0) (< q0 4)))
+(assert (and (>= q1 0) (< q1 4)))
+(assert (and (>= q2 0) (< q2 4)))
+(assert (and (>= q3 0) (< q3 4)))
+
+(assert (distinct q0 q1 q2 q3))
+(assert (distinct (+ q0 0) (+ q1 1) (+ q2 2) (+ q3 3)))
+(assert (distinct (- q0 0) (- q1 1) (- q2 2) (- q3 3)))
+
+(check-sat)
+(get-model)`,
+  bv: `; Bit-vector check: x != 0 && (x & (x - 1)) == 0
+(declare-const x (_ BitVec 8))
+(assert (not (= x #x00)))
+(assert (= (bvand x (bvsub x #x01)) #x00))
+(assert (bvugt x #x10))
+
+(check-sat)
+(get-model)`,
+  graph: `; 3-coloring for a triangle + 1 vertex (colors 0, 1, 2)
+(declare-const a Int)
+(declare-const b Int)
+(declare-const c Int)
+(declare-const d Int)
+
+(assert (and (<= 0 a) (<= a 2)))
+(assert (and (<= 0 b) (<= b 2)))
+(assert (and (<= 0 c) (<= c 2)))
+(assert (and (<= 0 d) (<= d 2)))
+
+(assert (distinct a b))
+(assert (distinct b c))
+(assert (distinct c a))
+(assert (distinct a d))
+(assert (distinct c d))
+
+(check-sat)
+(get-model)`,
+  logic: `; Prove De Morgan's law: !(A && B) <=> (!A || !B)
+; If negation is unsat => law holds universally!
+(declare-const A Bool)
+(declare-const B Bool)
+
+(assert (not (= (not (and A B)) (or (not A) (not B)))))
+
+(check-sat)`
+};
+
+const codeEl = document.getElementById('code');
+const outEl = document.getElementById('output');
+const statusEl = document.getElementById('status');
+const timingEl = document.getElementById('timing');
+const runBtn = document.getElementById('runBtn');
+const presetEl = document.getElementById('preset');
+const coiNotice = document.getElementById('coiNotice');
+
+codeEl.value = PRESETS.linear;
+presetEl.addEventListener('change', () => {
+  codeEl.value = PRESETS[presetEl.value] || PRESETS.linear;
+});
+document.getElementById('clearBtn').onclick = () => { outEl.textContent = ''; timingEl.textContent = ''; };
+
+let z3Mod = null;
+
+async function init() {
+  if (!window.crossOriginIsolated) {
+    coiNotice.style.display = 'block';
+    statusEl.textContent = 'Missing Cross-Origin Isolation';
+    statusEl.className = 'status warn';
+    return;
+  }
+  try {
+    z3Mod = await window.initZ3({
+      locateFile: (file) => `./${file}`,
+      print: (txt) => { outEl.textContent += txt + '\n'; },
+      printErr: (txt) => { outEl.textContent += '[err] ' + txt + '\n'; },
+    });
+    statusEl.textContent = 'Z3 WASM ready';
+    statusEl.className = 'status ok';
+    runBtn.disabled = false;
+  } catch (e) {
+    statusEl.textContent = 'Z3 init failed';
+    statusEl.className = 'status err';
+    outEl.textContent = 'Failed to initialize Z3 WASM:\n' + (e.stack || e.message || e);
+  }
+}
+
+function runZ3() {
+  if (!z3Mod) return;
+  const src = codeEl.value;
+  outEl.textContent = '';
+  const t0 = performance.now();
+  try {
+    const cfg = z3Mod.ccall('Z3_mk_config', 'number', [], []);
+    const ctx = z3Mod.ccall('Z3_mk_context', 'number', ['number'], [cfg]);
+    z3Mod.ccall('Z3_del_config', null, ['number'], [cfg]);
+    const res = z3Mod.ccall('Z3_eval_smtlib2_string', 'string', ['number', 'string'], [ctx, src]);
+    z3Mod.ccall('Z3_del_context', null, ['number'], [ctx]);
+    const ms = Math.round(performance.now() - t0);
+    outEl.textContent = (res || '').trim() || '(no output)';
+    timingEl.textContent = `${ms} ms`;
+    statusEl.textContent = 'Done';
+    statusEl.className = 'status ok';
+  } catch (e) {
+    outEl.textContent = 'Execution error:\n' + (e.message || e);
+    statusEl.textContent = 'Error';
+    statusEl.className = 'status err';
+  }
+}
+
+runBtn.onclick = runZ3;
+codeEl.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    runZ3();
+  }
+});
+
+init();
+</script>
+</body>
+</html>
+

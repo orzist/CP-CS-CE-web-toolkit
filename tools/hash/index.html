@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hash &amp; Checksum</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--soft:#e2e2e2;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center}h1{font-size:14px;margin:0}
+.wrap{max-width:940px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:12px}
+textarea,input,button{font-family:var(--mono);font-size:12.5px;padding:6px 8px;border:1px solid var(--border);border-radius:2px;background:#fff;color:#111}
+button{cursor:pointer}table{width:100%;border-collapse:collapse}
+th,td{padding:6px 10px;border-bottom:1px solid var(--soft);text-align:left;vertical-align:top;word-break:break-all}
+th{width:110px;background:var(--alt);border-bottom:1px solid var(--border);color:var(--muted)}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;--soft:#2a2a2a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] input,html[data-theme="dark"] button,html[data-theme="dark"] textarea{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}
+html[data-theme="dark"] th,html[data-theme="dark"] header{background:#161616!important}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>Hash / Checksum</h1>
+<button onclick="document.getElementById('fi').click()">Hash File</button>
+<input id="fi" type="file" style="display:none">
+<span id="fname" style="color:var(--muted);font-size:12px"></span>
+</header>
+<div class="wrap">
+<textarea id="txt" rows="4" placeholder="Enter text to hash...">orzist</textarea>
+<input id="key" placeholder="Optional HMAC-SHA256 secret key...">
+<table id="tbl"></table>
+</div>
+<script>
+const hex=buf=>Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+const crcTab=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[i]=c>>>0}return t})();
+const crc32=u8=>{let c=0xffffffff;for(const b of u8)c=crcTab[(c^b)&0xff]^(c>>>8);return((c^0xffffffff)>>>0).toString(16).padStart(8,'0')};
+async function hashBytes(bytes){
+  const rows=[['CRC32',crc32(bytes)]];
+  for(const alg of ['SHA-1','SHA-256','SHA-384','SHA-512']){
+    rows.push([alg,hex(await crypto.subtle.digest(alg,bytes))]);
+  }
+  const secret=document.getElementById('key').value;
+  if(secret){
+    const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    rows.push(['HMAC-256',hex(await crypto.subtle.sign('HMAC',k,bytes))]);
+  }
+  document.getElementById('tbl').innerHTML=rows.map(([k,v])=>`<tr><th>${k}</th><td>${v}</td></tr>`).join('');
+}
+const runText=()=>hashBytes(new TextEncoder().encode(document.getElementById('txt').value));
+document.getElementById('txt').oninput=runText;document.getElementById('key').oninput=runText;
+document.getElementById('fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;document.getElementById('fname').textContent=`${f.name} (${f.size} B)`;await hashBytes(new Uint8Array(await f.arrayBuffer()))};
+runText();
+</script></body></html>

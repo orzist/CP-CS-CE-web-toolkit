@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cron Parser</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--soft:#e2e2e2;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:14px;margin:0}input,button{font-family:var(--mono);font-size:12.5px;padding:4px 8px;border:1px solid var(--border);border-radius:2px;background:#fff;color:#111}
+button{cursor:pointer}.wrap{max-width:860px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:12px}
+pre{margin:0;padding:12px;background:var(--alt);border:1px solid var(--border);white-space:pre-wrap;line-height:1.6}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] input,html[data-theme="dark"] button{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}html[data-theme="dark"] pre,html[data-theme="dark"] header{background:#161616!important}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>Cron (5-field)</h1>
+<input id="expr" value="*/15 9-17 * * 1-5" style="width:200px">
+<button onclick="set('* * * * *')">every min</button>
+<button onclick="set('0 * * * *')">hourly</button>
+<button onclick="set('0 3 * * *')">daily 03:00</button>
+<button onclick="set('0 0 * * 0')">weekly</button>
+</header>
+<div class="wrap">
+<pre id="out"></pre>
+<pre>Format: min(0-59)  hour(0-23)  day(1-31)  month(1-12)  dow(0-6, 0=Sun)
+Syntax: * (any), a,b (list), a-b (range), */n (step)</pre>
+</div>
+<script>
+const set=v=>{document.getElementById('expr').value=v;run()};
+function matchField(expr,val,min,max){
+  return expr.split(',').some(part=>{
+    const [r,st]=part.split('/');const step=st?+st:1;if(!step||step<1)return false;
+    let lo=min,hi=max;
+    if(r!=='*'){if(r.includes('-')){[lo,hi]=r.split('-').map(Number)}else{const x=Number(r);return x===val}}
+    return val>=lo&&val<=hi&&((val-lo)%step===0);
+  });
+}
+function run(){
+  const p=document.getElementById('expr').value.trim().split(/\s+/);
+  const out=document.getElementById('out');
+  if(p.length!==5){out.textContent='Expected 5 fields: min hour day month dow';return}
+  const [mi,hr,dm,mo,dw]=p;const d=new Date();d.setSeconds(0,0);d.setMinutes(d.getMinutes()+1);
+  const hits=[];let guard=0;
+  while(hits.length<10&&guard++<525600){
+    if(matchField(mo,d.getMonth()+1,1,12)&&matchField(dm,d.getDate(),1,31)&&matchField(dw,d.getDay(),0,6)&&matchField(hr,d.getHours(),0,23)&&matchField(mi,d.getMinutes(),0,59)){
+      hits.push(d.toISOString().replace('T',' ').slice(0,16)+' UTC  ('+d.toString().slice(0,21)+')');
+    }
+    d.setMinutes(d.getMinutes()+1);
+  }
+  out.textContent=`Expression: ${p.join(' ')}\n\nNext 10 runs:\n`+(hits.join('\n')||'(none within 1 year)');
+}
+document.getElementById('expr').oninput=run;run();
+</script></body></html>

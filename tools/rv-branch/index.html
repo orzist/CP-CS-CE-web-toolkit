@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Branch Predictor Simulator</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:14px;margin:0}button,input{font-family:var(--mono);font-size:12.5px;padding:4px 8px;border:1px solid var(--border);border-radius:2px;background:#fff;color:#111}
+button{cursor:pointer}button.primary{background:#111;color:#fff;border-color:#111}
+.wrap{max-width:920px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:12px}
+pre{margin:0;padding:12px;background:var(--alt);border:1px solid var(--border);white-space:pre-wrap;line-height:1.55}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] input,html[data-theme="dark"] button{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}
+html[data-theme="dark"] button.primary{background:#e5e5e5!important;color:#121212!important}html[data-theme="dark"] pre,html[data-theme="dark"] header{background:#161616!important}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>Branch Predictor Sim</h1>
+<button onclick="set('TTTTNTTTTNTTTTN')">loop (4T1N)</button>
+<button onclick="set('TNTNTNTNTNTNTN')">alternating</button>
+<button onclick="set('TTTNNTTTNNTTTN')">periodic</button>
+<button id="btn" class="primary">Run</button>
+</header>
+<div class="wrap">
+<div>Trace (T = taken, N = not-taken): <input id="tr" value="TTTTNTTTTNTTTTN" style="width:100%;margin-top:6px"></div>
+<pre id="out"></pre>
+</div>
+<script>
+const set=v=>{document.getElementById('tr').value=v;run()};
+function run(){
+  const tr=document.getElementById('tr').value.toUpperCase().replace(/[^TN]/g,'');
+  let b1=0,b1c=0,b2=1,b2c=0,gh=0,gs=new Uint8Array(8).fill(1),gsc=0;
+  let log='Step | Actual | 1-bit | 2-bit | GShare(3b)\n'+'-----+--------+-------+-------+-----------\n';
+  for(let i=0;i<tr.length;i++){
+    const a=tr[i]==='T'?1:0;
+    const p1=b1,p2=b2>=2?1:0,pg=gs[gh]>=2?1:0;
+    if(p1===a)b1c++;if(p2===a)b2c++;if(pg===a)gsc++;
+    b1=a;
+    b2=a?Math.min(3,b2+1):Math.max(0,b2-1);
+    gs[gh]=a?Math.min(3,gs[gh]+1):Math.max(0,gs[gh]-1);
+    gh=((gh<<1)|a)&7;
+    log+=`${String(i+1).padStart(4)} |   ${a?'T':'N'}    |  ${p1===a?'HIT ':'MISS'} |  ${p2===a?'HIT ':'MISS'} |   ${pg===a?'HIT ':'MISS'}\n`;
+  }
+  const n=tr.length||1;
+  const pct=c=>`${((c/n)*100).toFixed(1)}% (${c}/${n})`;
+  document.getElementById('out').textContent=`1-bit accuracy    : ${pct(b1c)}\n2-bit saturating  : ${pct(b2c)}\nGShare (3-bit BHR): ${pct(gsc)}\n\n`+log;
+}
+document.getElementById('btn').onclick=run;document.getElementById('tr').oninput=run;run();
+</script></body></html>

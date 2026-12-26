@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JWT Decoder</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--soft:#e2e2e2;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border)}h1{font-size:14px;margin:0}
+.wrap{max-width:920px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:12px}
+textarea{width:100%;padding:10px;border:1px solid var(--border);background:#fafafa;color:#111;font-family:var(--mono);font-size:12px;word-break:break-all}
+pre{margin:0;padding:10px;background:var(--alt);border:1px solid var(--border);white-space:pre-wrap;word-break:break-word}
+.lbl{font-size:11.5px;color:var(--muted);text-transform:uppercase}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] textarea{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}html[data-theme="dark"] pre,html[data-theme="dark"] header{background:#161616!important}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>JWT Decoder (offline — never leaves browser)</h1></header>
+<div class="wrap">
+<div class="lbl">Token</div>
+<textarea id="tok" rows="3">eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJvcnppc3QiLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTk5OTk5OTk5OX0.signature</textarea>
+<div class="lbl">Header</div><pre id="hdr"></pre>
+<div class="lbl">Payload</div><pre id="pl"></pre>
+<div class="lbl">Timestamps / Meta</div><pre id="meta"></pre>
+</div>
+<script>
+const b64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return decodeURIComponent(escape(atob(s)))};
+function run(){
+  const p=document.getElementById('tok').value.trim().split('.');
+  const hdr=document.getElementById('hdr'),pl=document.getElementById('pl'),meta=document.getElementById('meta');
+  if(p.length<2){hdr.textContent='Invalid JWT (expected header.payload.signature)';pl.textContent='';meta.textContent='';return}
+  try{
+    const h=JSON.parse(b64u(p[0])),body=JSON.parse(b64u(p[1]));
+    hdr.textContent=JSON.stringify(h,null,2);pl.textContent=JSON.stringify(body,null,2);
+    const notes=[];const now=Math.floor(Date.now()/1000);
+    for(const k of ['iat','nbf','exp']){if(typeof body[k]==='number'){const d=new Date(body[k]*1000).toISOString();notes.push(`${k}: ${body[k]} (${d})${k==='exp'?(body[k]<now?' [EXPIRED]':' [VALID]'):''}`)}}
+    notes.push(`signature length: ${(p[2]||'').length} chars (not cryptographically verified offline)`);
+    meta.textContent=notes.join('\n');
+  }catch(e){hdr.textContent='Decode error: '+e.message;pl.textContent='';meta.textContent=''}
+}
+document.getElementById('tok').addEventListener('input',run);run();
+</script></body></html>

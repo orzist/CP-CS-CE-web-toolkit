@@ -1,0 +1,267 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CS / CP Toolkit</title>
+  <style>
+    :root { --bg:#fff; --alt:#f6f6f6; --fg:#111; --muted:#555; --border:#ccc; --soft:#e2e2e2; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:var(--mono); font-size:13px; overflow:auto; }
+    header { padding:10px 14px; background:var(--alt); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+    h1 { font-size:14px; margin:0; }
+    .wrap { max-width:920px; margin:0 auto; padding:16px 14px 48px; display:grid; grid-template-columns:1fr; gap:18px; }
+    section { border:1px solid var(--border); background:#fff; }
+    h2 { font-size:12.5px; margin:0; padding:7px 12px; background:var(--alt); border-bottom:1px solid var(--border); text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+    .body { padding:12px; display:flex; flex-direction:column; gap:10px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    input,button { font-family:var(--mono); font-size:12.5px; padding:4px 8px; border:1px solid var(--border); border-radius:2px; background:#fff; color:#111; }
+    button { cursor:pointer; }
+    button.primary { background:#111; color:#fff; border-color:#111; }
+    pre { margin:0; padding:10px; background:var(--alt); border:1px solid var(--soft); font-size:12.5px; white-space:pre-wrap; word-break:break-word; }
+    label { font-size:12px; color:var(--muted); }
+  </style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"], html[data-theme="dark"] body {
+  --bg: #121212;
+  --alt: #1a1a1a;
+  --panel: #1a1a1a;
+  --fg: #e5e5e5;
+  --text: #e5e5e5;
+  --muted: #999999;
+  --border: #3a3a3a;
+  --soft: #2a2a2a;
+  --accent: #e5e5e5;
+  --accent-hover: #cccccc;
+  background: #121212 !important;
+  color: #e5e5e5 !important;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] button,
+html[data-theme="dark"] textarea {
+  background: #1a1a1a !important;
+  color: #e5e5e5 !important;
+  border-color: #3a3a3a !important;
+}
+html[data-theme="dark"] button.primary,
+html[data-theme="dark"] button.active {
+  background: #e5e5e5 !important;
+  color: #121212 !important;
+  border-color: #e5e5e5 !important;
+}
+html[data-theme="dark"] section,
+html[data-theme="dark"] pre,
+html[data-theme="dark"] table th,
+html[data-theme="dark"] table td,
+html[data-theme="dark"] .preview-wrap,
+html[data-theme="dark"] article,
+html[data-theme="dark"] .paper-wrap,
+html[data-theme="dark"] header,
+html[data-theme="dark"] footer,
+html[data-theme="dark"] .pane-header {
+  background-color: #161616 !important;
+  color: #e5e5e5 !important;
+  border-color: #2e2e2e !important;
+}
+html[data-theme="dark"] #lines {
+  background: #1a1a1a !important;
+  color: #777777 !important;
+}
+html[data-theme="dark"] .canvas-wrap.light {
+  background-color: #1a1a1a !important;
+}
+html[data-theme="dark"] #preview svg,
+html[data-theme="dark"] .katex {
+  color: #e5e5e5;
+}
+</style>
+<script>
+(function(){
+  function apply(t){
+    document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+  }
+  try { apply(localStorage.getItem('orzist-theme') || 'light'); } catch(_) {}
+  window.addEventListener('message', function(e){
+    if (e.data && e.data.type === 'orzist-theme') apply(e.data.theme);
+  });
+})();
+</script>
+</head>
+<body>
+<header>
+  <h1>CS / CP Toolkit</h1>
+  <span style="color:var(--muted);font-size:12px">Number Theory Â· Modular Arithmetic Â· Base &amp; Bitwise (BigInt)</span>
+</header>
+<div class="wrap">
+  <section>
+    <h2>Number Theory &amp; Factoring</h2>
+    <div class="body">
+      <div class="row">
+        <label>n = <input id="ntN" value="1000000007" style="width:200px" /></label>
+        <button id="ntBtn" class="primary">Analyze</button>
+      </div>
+      <pre id="ntOut"></pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>Modular Arithmetic / GCD</h2>
+    <div class="body">
+      <div class="row">
+        <label>a = <input id="mA" value="2" style="width:120px" /></label>
+        <label>b = <input id="mB" value="100" style="width:120px" /></label>
+        <label>mod = <input id="mM" value="1000000007" style="width:140px" /></label>
+        <button id="mBtn" class="primary">Compute</button>
+      </div>
+      <pre id="mOut"></pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>Base Converter &amp; Bit Inspector</h2>
+    <div class="body">
+      <div class="row">
+        <label>DEC <input id="bDec" value="42" style="width:180px" /></label>
+        <label>HEX <input id="bHex" value="2A" style="width:160px" /></label>
+        <label>BIN <input id="bBin" value="101010" style="width:220px" /></label>
+        <label>OCT <input id="bOct" value="52" style="width:140px" /></label>
+      </div>
+      <pre id="bOut"></pre>
+    </div>
+  </section>
+</div>
+<script>
+const gcd = (a,b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { [a,b] = [b, a%b]; } return a; };
+function modPow(base, exp, mod) {
+  if (mod === 1n) return 0n;
+  let res = 1n; base = ((base % mod) + mod) % mod;
+  while (exp > 0n) { if (exp & 1n) res = (res * base) % mod; base = (base * base) % mod; exp >>= 1n; }
+  return res;
+}
+function egcd(a, b) {
+  if (b === 0n) return [a, 1n, 0n];
+  const [g, x, y] = egcd(b, a % b);
+  return [g, y, x - (a / b) * y];
+}
+function isPrime(n) {
+  if (n < 2n) return false;
+  for (const p of [2n,3n,5n,7n,11n,13n,17n,19n,23n,29n,31n,37n]) {
+    if (n === p) return true;
+    if (n % p === 0n) return false;
+  }
+  let d = n - 1n, s = 0;
+  while ((d & 1n) === 0n) { d >>= 1n; s++; }
+  for (const a of [2n,325n,9375n,28178n,450775n,9780504n,1795265022n]) {
+    if (a % n === 0n) continue;
+    let x = modPow(a, d, n);
+    if (x === 1n || x === n - 1n) continue;
+    let comp = true;
+    for (let r = 1; r < s; r++) {
+      x = (x * x) % n;
+      if (x === n - 1n) { comp = false; break; }
+    }
+    if (comp) return false;
+  }
+  return true;
+}
+function factorize(n) {
+  const f = new Map();
+  let rem = n;
+  const add = p => f.set(p, (f.get(p) || 0) + 1);
+  while (rem % 2n === 0n) { add(2n); rem /= 2n; }
+  let d = 3n;
+  const limit = 1000000n;
+  while (d * d <= rem && d <= limit) {
+    while (rem % d === 0n) { add(d); rem /= d; }
+    d += 2n;
+  }
+  if (rem > 1n) {
+    if (isPrime(rem)) add(rem);
+    else f.set(`${rem} (composite > 1e6)`, 1);
+  }
+  return f;
+}
+
+function runNT() {
+  const out = document.getElementById('ntOut');
+  try {
+    const n = BigInt(document.getElementById('ntN').value.trim());
+    if (n < 0n) throw new Error('Enter a non-negative integer');
+    const prime = isPrime(n);
+    const lines = [`n = ${n.toString()}`, `prime: ${prime}`];
+    if (n >= 2n) {
+      const f = factorize(n);
+      const fmt = [...f.entries()].map(([p,e]) => e > 1 ? `${p}^${e}` : `${p}`).join(' * ');
+      lines.push(`factors: ${fmt}`);
+      if ([...f.keys()].every(k => typeof k === 'bigint')) {
+        let phi = n, divs = 1n;
+        for (const [p, e] of f.entries()) {
+          phi = (phi / p) * (p - 1n);
+          divs *= BigInt(e + 1);
+        }
+        lines.push(`phi(n): ${phi}`);
+        lines.push(`divisors: ${divs}`);
+      }
+    }
+    out.textContent = lines.join('\n');
+  } catch (e) { out.textContent = 'Error: ' + e.message; }
+}
+
+function runMod() {
+  const out = document.getElementById('mOut');
+  try {
+    const a = BigInt(document.getElementById('mA').value.trim());
+    const b = BigInt(document.getElementById('mB').value.trim());
+    const m = BigInt(document.getElementById('mM').value.trim());
+    const g = gcd(a, b);
+    const lcm = (a === 0n || b === 0n) ? 0n : (a / g * b);
+    const lines = [
+      `gcd(a, b) = ${g}`,
+      `lcm(a, b) = ${lcm < 0n ? -lcm : lcm}`,
+    ];
+    if (m > 0n) {
+      lines.push(`a^b mod m = ${b >= 0n ? modPow(a, b, m) : 'requires b >= 0'}`);
+      const [gm, x] = egcd(((a % m) + m) % m, m);
+      lines.push(`inv(a) mod m = ${gm === 1n ? ((x % m) + m) % m : 'none (gcd(a, m) != 1)'}`);
+    }
+    out.textContent = lines.join('\n');
+  } catch (e) { out.textContent = 'Error: ' + e.message; }
+}
+
+function updateBases(src, val) {
+  try {
+    const s = val.trim().replace(/^0x/i,'').replace(/^0b/i,'').replace(/^0o/i,'');
+    if (!s) return;
+    let n;
+    if (src === 'dec') n = BigInt(s);
+    else if (src === 'hex') n = BigInt('0x' + s);
+    else if (src === 'bin') n = BigInt('0b' + s);
+    else n = BigInt('0o' + s);
+    if (src !== 'dec') document.getElementById('bDec').value = n.toString(10);
+    if (src !== 'hex') document.getElementById('bHex').value = n.toString(16).toUpperCase();
+    if (src !== 'bin') document.getElementById('bBin').value = n.toString(2);
+    if (src !== 'oct') document.getElementById('bOct').value = n.toString(8);
+    const bin = (n < 0n ? -n : n).toString(2);
+    const bits = [];
+    for (let i = bin.length - 1; i >= 0; i--) {
+      if (bin[bin.length - 1 - i] === '1') bits.push(i);
+    }
+    document.getElementById('bOut').textContent =
+      `bit_length: ${bin.length} | popcount: ${bits.length}\nset bits: [${bits.join(', ')}]`;
+  } catch (e) {
+    document.getElementById('bOut').textContent = 'Invalid number for selected base';
+  }
+}
+
+document.getElementById('ntBtn').onclick = runNT;
+document.getElementById('mBtn').onclick = runMod;
+document.getElementById('bDec').addEventListener('input', e => updateBases('dec', e.target.value));
+document.getElementById('bHex').addEventListener('input', e => updateBases('hex', e.target.value));
+document.getElementById('bBin').addEventListener('input', e => updateBases('bin', e.target.value));
+document.getElementById('bOct').addEventListener('input', e => updateBases('oct', e.target.value));
+runNT(); runMod(); updateBases('dec', '42');
+</script>
+</body>
+</html>
+

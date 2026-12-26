@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Encoding Converter</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border)}h1{font-size:14px;margin:0}
+.wrap{max-width:920px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:12px}
+label{font-size:11.5px;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:4px}
+textarea{width:100%;padding:8px;border:1px solid var(--border);background:#fafafa;color:#111;font-family:var(--mono);font-size:12.5px}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] textarea{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}html[data-theme="dark"] header{background:#161616!important}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>UTF-8 / Base64 / URL / Hex Converter</h1></header>
+<div class="wrap">
+<div><label>UTF-8 Text</label><textarea id="t" rows="3">orzist // veni, vidi, AC.</textarea></div>
+<div><label>Base64</label><textarea id="b64" rows="3"></textarea></div>
+<div><label>URL Encoded</label><textarea id="url" rows="2"></textarea></div>
+<div><label>Hex Bytes</label><textarea id="hex" rows="3"></textarea></div>
+</div>
+<script>
+const t=document.getElementById('t'),b=document.getElementById('b64'),u=document.getElementById('url'),h=document.getElementById('hex');
+const enc=new TextEncoder(),dec=new TextDecoder();
+function fromBytes(bytes,skip){
+  const str=dec.decode(bytes);
+  if(skip!=='t')t.value=str;
+  if(skip!=='b64')b.value=btoa(String.fromCharCode(...bytes));
+  if(skip!=='url')u.value=encodeURIComponent(str);
+  if(skip!=='hex')h.value=Array.from(bytes).map(x=>x.toString(16).padStart(2,'0')).join(' ');
+}
+t.oninput=()=>fromBytes(enc.encode(t.value),'t');
+b.oninput=()=>{try{const bin=atob(b.value.trim());fromBytes(Uint8Array.from(bin,c=>c.charCodeAt(0)),'b64')}catch(_){}};
+u.oninput=()=>{try{fromBytes(enc.encode(decodeURIComponent(u.value)),'url')}catch(_){}};
+h.oninput=()=>{try{const p=h.value.trim().replace(/[^0-9a-f]/gi,'');if(p.length%2===0){const arr=new Uint8Array(p.length/2);for(let i=0;i<arr.length;i++)arr[i]=parseInt(p.slice(i*2,i*2+2),16);fromBytes(arr,'hex')}}catch(_){}};
+fromBytes(enc.encode(t.value),'t');
+</script></body></html>

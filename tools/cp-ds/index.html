@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CP Graph Analyzer &amp; Complexity</title>
+  <style>
+    :root { --bg:#fff; --alt:#f6f6f6; --fg:#111; --muted:#555; --border:#ccc; --soft:#e2e2e2; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:var(--mono); font-size:12.5px; overflow:auto; }
+    header { padding:10px 14px; background:var(--alt); border-bottom:1px solid var(--border); }
+    h1 { font-size:14px; margin:0; }
+    .wrap { max-width:960px; margin:0 auto; padding:16px 14px 48px; display:grid; gap:18px; }
+    section { border:1px solid var(--border); background:#fff; }
+    h2 { font-size:12.5px; margin:0; padding:7px 12px; background:var(--alt); border-bottom:1px solid var(--border); text-transform:uppercase; color:var(--muted); }
+    .body { padding:12px; display:flex; flex-direction:column; gap:10px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    textarea,input,select,button { font-family:var(--mono); font-size:12px; padding:4px 8px; border:1px solid var(--border); border-radius:2px; background:#fff; color:#111; }
+    button { cursor:pointer; }
+    button.primary { background:#111; color:#fff; border-color:#111; }
+    pre { margin:0; padding:10px; background:var(--alt); border:1px solid var(--soft); white-space:pre-wrap; font-size:12px; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th,td { padding:5px 8px; border-bottom:1px solid var(--soft); text-align:left; }
+    th { background:var(--alt); border-bottom:1px solid var(--border); color:var(--muted); }
+  </style>
+  <style id="orzist-dark-theme">
+    html[data-theme="dark"],html[data-theme="dark"] body { --bg:#121212; --alt:#1a1a1a; --fg:#e5e5e5; --muted:#999; --border:#3a3a3a; --soft:#2a2a2a; background:#121212!important; color:#e5e5e5!important; }
+    html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] button,html[data-theme="dark"] textarea { background:#1a1a1a!important; color:#e5e5e5!important; border-color:#3a3a3a!important; }
+    html[data-theme="dark"] button.primary { background:#e5e5e5!important; color:#121212!important; }
+    html[data-theme="dark"] section,html[data-theme="dark"] pre,html[data-theme="dark"] th,html[data-theme="dark"] header { background:#161616!important; border-color:#2e2e2e!important; }
+  </style>
+  <script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');}try{a(localStorage.getItem('orzist-theme')||'light');}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme);});})();</script>
+</head>
+<body>
+<header><h1>CP Graph Analyzer &amp; Complexity Table</h1></header>
+<div class="wrap">
+  <section>
+    <h2>Edge List Analyzer (BFS / Components / Bipartite / Topo)</h2>
+    <div class="body">
+      <div class="row">
+        <label><input type="checkbox" id="dir" /> Directed</label>
+        <label>Start node <input id="srcNode" value="1" style="width:64px" /></label>
+        <button id="runBtn" class="primary">Analyze</button>
+      </div>
+      <textarea id="edges" rows="5">1 2
+2 3
+3 4
+4 1
+2 5</textarea>
+      <pre id="out"></pre>
+    </div>
+  </section>
+  <section>
+    <h2>Algorithm Complexity Cheat Sheet</h2>
+    <div class="body" style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Algorithm</th><th>Time</th><th>Space</th><th>Use case</th></tr></thead>
+        <tbody>
+          <tr><td>Binary Search</td><td>O(log N)</td><td>O(1)</td><td>Monotonic predicate / sorted array</td></tr>
+          <tr><td>Merge / Tim Sort</td><td>O(N log N)</td><td>O(N)</td><td>Stable sorting</td></tr>
+          <tr><td>BFS / DFS</td><td>O(V + E)</td><td>O(V)</td><td>Unweighted shortest path, CC, cycles</td></tr>
+          <tr><td>Dijkstra (heap)</td><td>O((V+E) log V)</td><td>O(V)</td><td>Non-negative weighted shortest path</td></tr>
+          <tr><td>Bellman-Ford</td><td>O(V · E)</td><td>O(V)</td><td>Negative weights &amp; cycle detect</td></tr>
+          <tr><td>Floyd-Warshall</td><td>O(V³)</td><td>O(V²)</td><td>All-pairs shortest paths (V ≤ 500)</td></tr>
+          <tr><td>DSU (path comp + rank)</td><td>O(α(N))</td><td>O(N)</td><td>Dynamic connectivity / Kruskal MST</td></tr>
+          <tr><td>Segment Tree / BIT</td><td>O(log N)</td><td>O(N)</td><td>Point/range updates &amp; queries</td></tr>
+          <tr><td>KMP / Z-function</td><td>O(N + M)</td><td>O(N)</td><td>Linear-time string matching</td></tr>
+          <tr><td>FFT / NTT</td><td>O(N log N)</td><td>O(N)</td><td>Polynomial multiplication</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<script>
+function analyze() {
+  const directed = document.getElementById('dir').checked;
+  const start = document.getElementById('srcNode').value.trim();
+  const adj = new Map(), indeg = new Map();
+  const addNode = u => { if (!adj.has(u)) adj.set(u, []); if (!indeg.has(u)) indeg.set(u, 0); };
+  const lines = document.getElementById('edges').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  for (const l of lines) {
+    const p = l.split(/\s+/); if (p.length < 2) continue;
+    const [u,v] = p; addNode(u); addNode(v);
+    adj.get(u).push(v); indeg.set(v, indeg.get(v)+1);
+    if (!directed) adj.get(v).push(u);
+  }
+  const nodes = [...adj.keys()].sort();
+  const seen = new Set(), bfs = [];
+  if (adj.has(start)) {
+    const q = [start]; seen.add(start);
+    while (q.length) {
+      const u = q.shift(); bfs.push(u);
+      for (const v of adj.get(u)) if (!seen.has(v)) { seen.add(v); q.push(v); }
+    }
+  }
+  const linesOut = [
+    `V = ${nodes.length}, E = ${lines.length} (${directed?'directed':'undirected'})`,
+    `BFS(${start}): ${bfs.join(' -> ') || '(start not in graph)'}`
+  ];
+  if (!directed) {
+    const color = new Map(); let bip = true, comps = 0;
+    for (const s of nodes) {
+      if (color.has(s)) continue;
+      comps++; color.set(s, 0); const q = [s];
+      while (q.length) {
+        const u = q.shift();
+        for (const v of adj.get(u)) {
+          if (!color.has(v)) { color.set(v, 1 - color.get(u)); q.push(v); }
+          else if (color.get(v) === color.get(u)) bip = false;
+        }
+      }
+    }
+    linesOut.push(`components: ${comps} | bipartite: ${bip}`);
+  } else {
+    const ind = new Map(indeg), q = nodes.filter(u => ind.get(u) === 0), topo = [];
+    while (q.length) {
+      const u = q.shift(); topo.push(u);
+      for (const v of adj.get(u)) { ind.set(v, ind.get(v)-1); if (ind.get(v) === 0) q.push(v); }
+    }
+    linesOut.push(`topo sort: ${topo.length === nodes.length ? topo.join(' -> ') : 'cycle detected (not a DAG)'}`);
+  }
+  linesOut.push('adjacency:\n' + nodes.map(u => `  ${u}: [${adj.get(u).join(', ')}]`).join('\n'));
+  document.getElementById('out').textContent = linesOut.join('\n');
+}
+document.getElementById('runBtn').onclick = analyze;
+analyze();
+</script>
+</body>
+</html>

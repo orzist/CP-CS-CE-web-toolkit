@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RV32I Bitfield Decoder</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--soft:#e2e2e2;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:14px;margin:0}input,button{font-family:var(--mono);font-size:12.5px;padding:4px 8px;border:1px solid var(--border);border-radius:2px;background:#fff;color:#111}
+button{cursor:pointer}.wrap{max-width:940px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:14px}
+.bits{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px}
+.b{border:1px solid var(--border);text-align:center;padding:4px 0;font-size:11px}.b small{display:block;font-size:9px;color:var(--muted)}
+pre{margin:0;padding:12px;background:var(--alt);border:1px solid var(--border);white-space:pre-wrap;line-height:1.55}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;--soft:#2a2a2a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] input,html[data-theme="dark"] button{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}
+html[data-theme="dark"] pre,html[data-theme="dark"] header{background:#161616!important}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>RV32I Decoder</h1>
+<input id="hx" value="0x00A00293" style="width:140px">
+<button onclick="set('0x00A00293')">addi t0,x0,10</button>
+<button onclick="set('0x01C30E33')">add t3,t1,t2</button>
+<button onclick="set('0x402081B3')">sub x3,x1,x2</button>
+<button onclick="set('0x00012503')">lw a0,0(sp)</button>
+<button onclick="set('0x00A12023')">sw a0,0(sp)</button>
+<button onclick="set('0x00028463')">beq t0,x0,+8</button>
+<button onclick="set('0x00000073')">ecall</button>
+</header>
+<div class="wrap">
+<div class="bits" id="bits"></div>
+<pre id="out"></pre>
+</div>
+<script>
+const ABI=['zero','ra','sp','gp','tp','t0','t1','t2','s0','s1','a0','a1','a2','a3','a4','a5','a6','a7','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','t3','t4','t5','t6'];
+const sext=(v,bits)=>((v<<(32-bits))>>(32-bits));
+const set=v=>{document.getElementById('hx').value=v;run()};
+function decode(w){
+  w>>>=0;
+  const op=w&0x7f,rd=(w>>>7)&0x1f,f3=(w>>>12)&0x7,rs1=(w>>>15)&0x1f,rs2=(w>>>20)&0x1f,f7=(w>>>25)&0x7f;
+  const r=i=>`x${i}(${ABI[i]})`;
+  const iImm=sext(w>>>20,12);
+  const sImm=sext(((w>>>25)<<5)|((w>>>7)&0x1f),12);
+  const bImm=sext((((w>>>31)&1)<<12)|(((w>>>7)&1)<<11)|(((w>>>25)&0x3f)<<5)|(((w>>>8)&0xf)<<1),13);
+  const uImm=(w&0xfffff000)>>>0;
+  const jImm=sext((((w>>>31)&1)<<20)|(((w>>>12)&0xff)<<12)|(((w>>>20)&1)<<11)|(((w>>>21)&0x3ff)<<1),21);
+  let fmt='?',asm='unknown';
+  if(op===0x33){fmt='R';const m={0:f7===0x20?'sub':'add',1:'sll',2:'slt',3:'sltu',4:'xor',5:f7===0x20?'sra':'srl',6:'or',7:'and'};asm=`${m[f3]||'?'} ${r(rd)}, ${r(rs1)}, ${r(rs2)}`;}
+  else if(op===0x13){fmt='I';const m={0:'addi',2:'slti',3:'sltiu',4:'xori',6:'ori',7:'andi',1:'slli',5:f7===0x20?'srai':'srli'};const im=(f3===1||f3===5)?(iImm&31):iImm;asm=`${m[f3]||'?'} ${r(rd)}, ${r(rs1)}, ${im}`;}
+  else if(op===0x03){fmt='I';const m={0:'lb',1:'lh',2:'lw',4:'lbu',5:'lhu'};asm=`${m[f3]||'?'} ${r(rd)}, ${iImm}(${r(rs1)})`;}
+  else if(op===0x23){fmt='S';const m={0:'sb',1:'sh',2:'sw'};asm=`${m[f3]||'?'} ${r(rs2)}, ${sImm}(${r(rs1)})`;}
+  else if(op===0x63){fmt='B';const m={0:'beq',1:'bne',4:'blt',5:'bge',6:'bltu',7:'bgeu'};asm=`${m[f3]||'?'} ${r(rs1)}, ${r(rs2)}, ${bImm>=0?'+':''}${bImm}`;}
+  else if(op===0x37){fmt='U';asm=`lui ${r(rd)}, 0x${(uImm>>>12).toString(16)}`;}
+  else if(op===0x17){fmt='U';asm=`auipc ${r(rd)}, 0x${(uImm>>>12).toString(16)}`;}
+  else if(op===0x6f){fmt='J';asm=`jal ${r(rd)}, ${jImm>=0?'+':''}${jImm}`;}
+  else if(op===0x67){fmt='I';asm=`jalr ${r(rd)}, ${iImm}(${r(rs1)})`;}
+  else if(op===0x73){fmt='I';asm=w===0x73?'ecall':w===0x00100073?'ebreak':'system';}
+  return{w,op,rd,f3,rs1,rs2,f7,iImm,sImm,bImm,uImm,jImm,fmt,asm};
+}
+function run(){
+  const raw=document.getElementById('hx').value.trim();
+  const w=(parseInt(raw,16)>>>0);
+  const d=decode(w);
+  const bin=w.toString(2).padStart(32,'0');
+  document.getElementById('bits').innerHTML=bin.split('').map((b,i)=>`<div class="b">${b}<small>${31-i}</small></div>`).join('');
+  document.getElementById('out').textContent=[
+    `Word   : 0x${w.toString(16).padStart(8,'0').toUpperCase()} (${bin})`,
+    `Format : ${d.fmt}-type`,
+    `Asm    : ${d.asm}`,
+    `Fields : opcode=0x${d.op.toString(16).padStart(2,'0')} (${d.op.toString(2).padStart(7,'0')})  funct3=${d.f3}  funct7=0x${d.f7.toString(16).padStart(2,'0')}`,
+    `Regs   : rd=x${d.rd}(${ABI[d.rd]})  rs1=x${d.rs1}(${ABI[d.rs1]})  rs2=x${d.rs2}(${ABI[d.rs2]})`,
+    `Imms   : I=${d.iImm}  S=${d.sImm}  B=${d.bImm}  U=0x${d.uImm.toString(16)}  J=${d.jImm}`
+  ].join('\n');
+}
+document.getElementById('hx').oninput=run;run();
+</script></body></html>

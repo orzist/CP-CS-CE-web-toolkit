@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bitwise Workbench</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--soft:#e2e2e2;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:14px;margin:0}input,select,button{font-family:var(--mono);font-size:12.5px;padding:4px 8px;border:1px solid var(--border);border-radius:2px;background:#fff;color:#111}
+button{cursor:pointer}button.primary{background:#111;color:#fff;border-color:#111}
+.wrap{max-width:960px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bits{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
+.b{border:1px solid var(--border);text-align:center;padding:5px 0;cursor:pointer;user-select:none}
+.b.on{background:#111;color:#fff}.b small{display:block;font-size:9px;opacity:.65}
+pre{margin:0;padding:10px;background:var(--alt);border:1px solid var(--soft);white-space:pre-wrap;font-size:12.5px}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;--soft:#2a2a2a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] button{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}
+html[data-theme="dark"] .b.on{background:#e5e5e5!important;color:#121212!important}html[data-theme="dark"] pre,html[data-theme="dark"] header{background:#161616!important}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>Bitwise 32-bit</h1>
+<label>A <input id="a" value="0xDEADBEEF" style="width:140px"></label>
+<label>B <input id="b" value="0x0000FFFF" style="width:140px"></label>
+<label>shift <input id="sh" type="number" value="4" min="0" max="31" style="width:54px"></label>
+<button onclick="setA(0)">0</button><button onclick="setA(~aVal)">~A</button><button onclick="setA(bswap32(aVal))">bswap32</button>
+</header>
+<div class="wrap">
+<div class="lbl" style="color:var(--muted)">Click bits to toggle A (31..0):</div>
+<div id="grid" class="bits"></div>
+<pre id="out"></pre>
+</div>
+<script>
+let aVal=0xDEADBEEF|0;
+const parse=s=>{s=s.trim();return(Number(s)|0)};
+const h=n=>'0x'+(n>>>0).toString(16).padStart(8,'0').toUpperCase();
+const b=n=>(n>>>0).toString(2).padStart(32,'0').replace(/(.{8})/g,'$1 ').trim();
+const pop=n=>{n>>>=0;let c=0;while(n){n&=n-1;c++}return c};
+const bswap32=x=>(((x&0xff)<<24)|((x&0xff00)<<8)|((x>>>8)&0xff00)|((x>>>24)&0xff))|0;
+function setA(v){aVal=v|0;document.getElementById('a').value=h(aVal);render()}
+function render(){
+  const a=aVal|0,bv=parse(document.getElementById('b').value),s=Math.max(0,Math.min(31,+document.getElementById('sh').value||0));
+  const grid=document.getElementById('grid');grid.innerHTML='';
+  for(let i=31;i>=0;i--){
+    const on=((a>>>i)&1)===1,d=document.createElement('div');
+    d.className='b'+(on?' on':'');d.innerHTML=`${on?1:0}<small>${i}</small>`;
+    d.onclick=()=>setA(a^(1<<i));grid.appendChild(d);
+  }
+  const clz=Math.clz32(a>>>0),ctz=(a>>>0)===0?32:31-Math.clz32((a&-a)>>>0);
+  document.getElementById('out').textContent=[
+    `A (signed/unsigned): ${a} / ${a>>>0}  (${h(a)})`,
+    `A (bin)            : ${b(a)}`,
+    `popcount=${pop(a)} | clz=${clz} | ctz=${ctz} | bswap32=${h(bswap32(a))}`,
+    ``,
+    `A & B  = ${h(a&bv)}  (${b(a&bv)})`,
+    `A | B  = ${h(a|bv)}  (${b(a|bv)})`,
+    `A ^ B  = ${h(a^bv)}  (${b(a^bv)})`,
+    `~A     = ${h(~a)}  (${b(~a)})`,
+    `A << ${s} = ${h(a<<s)}`,
+    `A >>> ${s} (logical) = ${h(a>>>s)}`,
+    `A >> ${s} (arith)    = ${h(a>>s)}`,
+    `ROL(${s}) = ${h((a<<s)|(a>>>(32-s)))} | ROR(${s}) = ${h((a>>>s)|(a<<(32-s)))}`
+  ].join('\n');
+}
+document.getElementById('a').oninput=()=>{aVal=parse(document.getElementById('a').value);render()};
+document.getElementById('b').oninput=render;document.getElementById('sh').oninput=render;
+render();
+</script></body></html>

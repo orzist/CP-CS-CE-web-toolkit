@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Regex Tester</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--soft:#e2e2e2;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:14px;margin:0}input,textarea,button{font-family:var(--mono);font-size:12.5px;padding:4px 8px;border:1px solid var(--border);border-radius:2px;background:#fff;color:#111}
+.wrap{max-width:960px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:12px}
+.hl{padding:10px;background:var(--alt);border:1px solid var(--border);white-space:pre-wrap;word-break:break-word;min-height:80px;line-height:1.55}
+mark{background:#111;color:#fff;padding:0 2px}
+pre{margin:0;padding:10px;background:var(--alt);border:1px solid var(--soft);white-space:pre-wrap}
+.err{color:#cf222e}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;--soft:#2a2a2a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] input,html[data-theme="dark"] textarea{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}
+html[data-theme="dark"] .hl,html[data-theme="dark"] pre,html[data-theme="dark"] header{background:#161616!important}
+html[data-theme="dark"] mark{background:#e5e5e5;color:#121212}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>Regex</h1>
+<input id="pat" value="(\d{1,3}\.){3}\d{1,3}" placeholder="pattern" style="flex:1;min-width:180px">
+<input id="flags" value="g" placeholder="flags" style="width:70px">
+<input id="rep" placeholder="replace with (optional)" style="width:180px">
+</header>
+<div class="wrap">
+<textarea id="txt" rows="6">hosts: 192.168.1.1, 10.0.0.254, invalid 999, loopback 127.0.0.1
+gateway: 172.16.0.1</textarea>
+<div id="status" style="font-size:12px;color:var(--muted)"></div>
+<div class="hl" id="hl"></div>
+<pre id="groups"></pre>
+<pre id="repOut" style="display:none"></pre>
+</div>
+<script>
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function run(){
+  const p=document.getElementById('pat').value,f=document.getElementById('flags').value,t=document.getElementById('txt').value,rep=document.getElementById('rep').value;
+  const st=document.getElementById('status'),hl=document.getElementById('hl'),gr=document.getElementById('groups'),ro=document.getElementById('repOut');
+  try{
+    const rx=new RegExp(p,f.includes('g')?f:f+'g');
+    const matches=[...t.matchAll(rx)];
+    let out='',last=0;
+    for(const m of matches){
+      out+=esc(t.slice(last,m.index))+`<mark>${esc(m[0])}</mark>`;
+      last=m.index+m[0].length;
+      if(m[0].length===0)break;
+    }
+    out+=esc(t.slice(last));
+    hl.innerHTML=out;
+    st.textContent=`${matches.length} match(es)`;st.className='';
+    gr.textContent=matches.map((m,i)=>`#${i+1} @${m.index}: "${m[0]}"`+(m.length>1?`  groups=[${m.slice(1).map(g=>JSON.stringify(g)).join(', ')}]`:'')).join('\n')||'(no matches)';
+    if(rep!==''){ro.style.display='block';ro.textContent='Replace:\n'+t.replace(new RegExp(p,f),rep)}else ro.style.display='none';
+  }catch(e){st.textContent='Regex error: '+e.message;st.className='err';hl.textContent=t;gr.textContent=''}
+}
+['pat','flags','rep','txt'].forEach(id=>document.getElementById(id).addEventListener('input',run));run();
+</script></body></html>

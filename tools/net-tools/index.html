@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Networking &amp; Monitoring Toolkit</title>
+  <style>
+    :root { --bg:#fff; --alt:#f6f6f6; --fg:#111; --muted:#555; --border:#ccc; --soft:#e2e2e2; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:var(--mono); font-size:12.5px; overflow:auto; }
+    header { padding:10px 14px; background:var(--alt); border-bottom:1px solid var(--border); }
+    h1 { font-size:14px; margin:0; }
+    .wrap { max-width:960px; margin:0 auto; padding:16px 14px 48px; display:grid; gap:18px; }
+    section { border:1px solid var(--border); background:#fff; }
+    h2 { font-size:12.5px; margin:0; padding:7px 12px; background:var(--alt); border-bottom:1px solid var(--border); text-transform:uppercase; color:var(--muted); }
+    .body { padding:12px; display:flex; flex-direction:column; gap:10px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    input,select,button { font-family:var(--mono); font-size:12px; padding:4px 8px; border:1px solid var(--border); border-radius:2px; background:#fff; color:#111; }
+    button { cursor:pointer; }
+    button.primary { background:#111; color:#fff; border-color:#111; }
+    pre { margin:0; padding:10px; background:var(--alt); border:1px solid var(--soft); white-space:pre-wrap; font-size:12px; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th,td { padding:5px 8px; border-bottom:1px solid var(--soft); text-align:left; }
+    th { background:var(--alt); border-bottom:1px solid var(--border); color:var(--muted); }
+    .tw { overflow-x:auto; max-height:280px; }
+  </style>
+  <style id="orzist-dark-theme">
+    html[data-theme="dark"],html[data-theme="dark"] body { --bg:#121212; --alt:#1a1a1a; --fg:#e5e5e5; --muted:#999; --border:#3a3a3a; --soft:#2a2a2a; background:#121212!important; color:#e5e5e5!important; }
+    html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] button { background:#1a1a1a!important; color:#e5e5e5!important; border-color:#3a3a3a!important; }
+    html[data-theme="dark"] button.primary { background:#e5e5e5!important; color:#121212!important; }
+    html[data-theme="dark"] section,html[data-theme="dark"] pre,html[data-theme="dark"] th,html[data-theme="dark"] header { background:#161616!important; border-color:#2e2e2e!important; }
+  </style>
+  <script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');}try{a(localStorage.getItem('orzist-theme')||'light');}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme);});})();</script>
+</head>
+<body>
+<header><h1>Networking &amp; Monitoring Toolkit</h1></header>
+<div class="wrap">
+  <section>
+    <h2>Bandwidth / Transfer Time / BDP Calculator</h2>
+    <div class="body">
+      <div class="row">
+        <label>Size (MB) <input id="sz" type="number" value="1000" style="width:90px" /></label>
+        <label>Bandwidth (Mbps) <input id="bw" type="number" value="100" style="width:90px" /></label>
+        <label>RTT (ms) <input id="rtt" type="number" value="40" style="width:70px" /></label>
+        <button id="bwBtn" class="primary">Calculate</button>
+      </div>
+      <pre id="bwOut"></pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>Linux Monitoring Command Generator</h2>
+    <div class="body">
+      <div class="row">
+        <label>Iface <input id="iface" value="eth0" style="width:80px" /></label>
+        <label>Port <input id="port" value="443" style="width:70px" /></label>
+        <label>Host <input id="host" value="1.1.1.1" style="width:120px" /></label>
+        <button id="cmdBtn" class="primary">Generate</button>
+      </div>
+      <pre id="cmdOut"></pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>Well-Known Ports &amp; Protocols (Searchable)</h2>
+    <div class="body">
+      <input id="pSearch" placeholder="filter by port, service, protocol..." style="max-width:320px" />
+      <div class="tw"><table><thead><tr><th>Port</th><th>Proto</th><th>Service</th><th>Notes</th></tr></thead><tbody id="pBody"></tbody></table></div>
+    </div>
+  </section>
+</div>
+<script>
+const PORTS = [
+  [20,'TCP','FTP-Data','File transfer data'],[21,'TCP','FTP','Control channel'],
+  [22,'TCP','SSH','Secure shell / SFTP'],[23,'TCP','Telnet','Unencrypted remote shell'],
+  [25,'TCP','SMTP','Mail relay'],[53,'TCP/UDP','DNS','Domain name system'],
+  [67,'UDP','DHCP','Server'],[68,'UDP','DHCP','Client'],
+  [80,'TCP','HTTP','Web plaintext'],[123,'UDP','NTP','Clock sync'],
+  [143,'TCP','IMAP','Mail access'],[161,'UDP','SNMP','Network monitoring'],
+  [179,'TCP','BGP','Internet routing'],[389,'TCP','LDAP','Directory service'],
+  [443,'TCP/UDP','HTTPS/QUIC','TLS / HTTP/3'],[445,'TCP','SMB','Windows file share'],
+  [514,'UDP','Syslog','System logging'],[587,'TCP','SMTP-Sub','Mail submission (STARTTLS)'],
+  [993,'TCP','IMAPS','IMAP over TLS'],[1194,'UDP','OpenVPN','VPN tunnel'],
+  [3306,'TCP','MySQL','Database'],[3389,'TCP','RDP','Remote Desktop'],
+  [5432,'TCP','PostgreSQL','Database'],[6379,'TCP','Redis','In-memory store'],
+  [8080,'TCP','HTTP-Alt','Dev / proxy'],[9090,'TCP','Prometheus','Metrics UI'],
+  [9100,'TCP','NodeExporter','Prometheus metrics'],[51820,'UDP','WireGuard','Modern VPN']
+];
+function renderPorts() {
+  const q = document.getElementById('pSearch').value.toLowerCase();
+  document.getElementById('pBody').innerHTML = PORTS
+    .filter(r => !q || r.join(' ').toLowerCase().includes(q))
+    .map(([p,pr,s,n]) => `<tr><td>${p}</td><td>${pr}</td><td><strong>${s}</strong></td><td>${n}</td></tr>`).join('');
+}
+function calcBw() {
+  const mb = +document.getElementById('sz').value, mbps = +document.getElementById('bw').value || 1, rtt = +document.getElementById('rtt').value;
+  const secs = (mb * 8) / mbps;
+  const bdpKB = (mbps * 1e6 * (rtt / 1000)) / 8 / 1024;
+  document.getElementById('bwOut').textContent =
+    `Transfer time: ${secs.toFixed(2)} s (${(secs/60).toFixed(2)} min) @ ${(mbps/8).toFixed(2)} MB/s\n` +
+    `BDP (optimal TCP window): ${bdpKB.toFixed(1)} KB (${(bdpKB/1024).toFixed(2)} MB)`;
+}
+function genCmds() {
+  const i = document.getElementById('iface').value.trim() || 'eth0';
+  const p = document.getElementById('port').value.trim() || '443';
+  const h = document.getElementById('host').value.trim() || '1.1.1.1';
+  document.getElementById('cmdOut').textContent = [
+    `# Live listening sockets & processes`,
+    `ss -tulnp`,
+    `# Filter connections to port ${p}`,
+    `ss -tanp 'sport = :${p} or dport = :${p}'`,
+    `# Capture packets on ${i} matching host ${h} and port ${p}`,
+    `sudo tcpdump -i ${i} -nn "host ${h} and port ${p}"`,
+    `# Route lookup & MTR latency monitor`,
+    `ip route get ${h} && mtr -rwc 20 ${h}`,
+    `# Interface stats / errors / drops`,
+    `ip -s link show ${i}`
+  ].join('\n');
+}
+document.getElementById('pSearch').addEventListener('input', renderPorts);
+document.getElementById('bwBtn').onclick = calcBw;
+document.getElementById('cmdBtn').onclick = genCmds;
+renderPorts(); calcBw(); genCmds();
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>tcpdump / BPF / Wireshark Filter Builder</title>
+<style>
+:root{--bg:#fff;--alt:#f6f6f6;--fg:#111;--muted:#555;--border:#ccc;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12.5px;overflow:auto}
+header{padding:10px 14px;background:var(--alt);border-bottom:1px solid var(--border)}h1{font-size:14px;margin:0}
+.wrap{max-width:920px;margin:0 auto;padding:16px 14px 48px;display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,select,button{font-family:var(--mono);font-size:12.5px;padding:4px 8px;border:1px solid var(--border);border-radius:2px;background:#fff;color:#111}
+button{cursor:pointer}pre{margin:0;padding:12px;background:var(--alt);border:1px solid var(--border);white-space:pre-wrap;line-height:1.6}
+</style>
+<style id="orzist-dark-theme">
+html[data-theme="dark"],html[data-theme="dark"] body{--bg:#121212;--alt:#1a1a1a;--fg:#e5e5e5;--muted:#999;--border:#3a3a3a;background:#121212!important;color:#e5e5e5!important}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] button{background:#1a1a1a!important;color:#e5e5e5!important;border-color:#3a3a3a!important}html[data-theme="dark"] pre,html[data-theme="dark"] header{background:#161616!important}
+</style>
+<script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')}try{a(localStorage.getItem('orzist-theme')||'light')}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme)})})();</script>
+</head><body>
+<header><h1>tcpdump / BPF &amp; Wireshark Filter Builder</h1></header>
+<div class="wrap">
+<div class="row">
+<label>Iface <input id="iface" value="any" style="width:76px"></label>
+<label>Host <input id="host" placeholder="192.168.1.10" style="width:140px"></label>
+<label>Net <input id="net" placeholder="10.0.0.0/24" style="width:140px"></label>
+<label>Port <input id="port" value="443" style="width:70px"></label>
+<label>Proto <select id="proto"><option value="">any</option><option value="tcp">tcp</option><option value="udp">udp</option><option value="icmp">icmp</option></select></label>
+<label><input type="checkbox" id="syn"> SYN only</label>
+</div>
+<pre id="out"></pre>
+<pre>Quick BPF snippets:
+  TCP RST packets   : 'tcp[tcpflags] & (tcp-rst) != 0'
+  DNS queries       : 'udp port 53'
+  HTTP GET          : 'tcp[((tcp[12:1] & 0xf0) >> 2):4] = 0x47455420'
+  VLAN tagged       : 'vlan 100'</pre>
+</div>
+<script>
+function run(){
+  const iface=document.getElementById('iface').value.trim()||'any';
+  const host=document.getElementById('host').value.trim();
+  const net=document.getElementById('net').value.trim();
+  const port=document.getElementById('port').value.trim();
+  const proto=document.getElementById('proto').value;
+  const syn=document.getElementById('syn').checked;
+  const bpf=[],ws=[];
+  if(proto){bpf.push(proto);ws.push(proto)}
+  if(host){bpf.push(`host ${host}`);ws.push(`ip.addr == ${host}`)}
+  if(net){bpf.push(`net ${net}`);ws.push(`ip.addr == ${net}`)}
+  if(port){bpf.push(`port ${port}`);ws.push(`tcp.port == ${port} || udp.port == ${port}`)}
+  if(syn){bpf.push('tcp[tcpflags] & (tcp-syn) != 0');ws.push('tcp.flags.syn == 1')}
+  const expr=bpf.join(' and ');
+  document.getElementById('out').textContent=
+    `tcpdump command:\n  sudo tcpdump -i ${iface} -nn -s0 ${expr?`'${expr}'`:''}\n\n`+
+    `Wireshark display filter:\n  ${ws.join(' && ')||'(match all)'}`;
+}
+['iface','host','net','port','proto','syn'].forEach(id=>document.getElementById(id).addEventListener('input',run));run();
+</script></body></html>

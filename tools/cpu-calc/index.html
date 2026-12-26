@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CPU Design &amp; Cache Simulator</title>
+  <style>
+    :root { --bg:#fff; --alt:#f6f6f6; --fg:#111; --muted:#555; --border:#ccc; --soft:#e2e2e2; --ok:#1a7f37; --err:#cf222e; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font-family:var(--mono); font-size:12.5px; overflow:auto; }
+    header { padding:10px 14px; background:var(--alt); border-bottom:1px solid var(--border); }
+    h1 { font-size:14px; margin:0; }
+    .wrap { max-width:960px; margin:0 auto; padding:16px 14px 48px; display:grid; gap:18px; }
+    section { border:1px solid var(--border); background:#fff; }
+    h2 { font-size:12.5px; margin:0; padding:7px 12px; background:var(--alt); border-bottom:1px solid var(--border); text-transform:uppercase; color:var(--muted); }
+    .body { padding:12px; display:flex; flex-direction:column; gap:10px; }
+    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    label { font-size:12px; color:var(--muted); display:inline-flex; align-items:center; gap:5px; }
+    input,select,button,textarea { font-family:var(--mono); font-size:12px; padding:4px 7px; border:1px solid var(--border); border-radius:2px; background:#fff; color:#111; }
+    button { cursor:pointer; }
+    button.primary { background:#111; color:#fff; border-color:#111; }
+    pre { margin:0; padding:10px; background:var(--alt); border:1px solid var(--soft); white-space:pre-wrap; font-size:12px; }
+    .tw { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th,td { padding:5px 8px; border-bottom:1px solid var(--soft); text-align:left; }
+    th { background:var(--alt); border-bottom:1px solid var(--border); color:var(--muted); }
+    .hit { color:var(--ok); font-weight:700; }
+    .miss { color:var(--err); font-weight:700; }
+  </style>
+  <style id="orzist-dark-theme">
+    html[data-theme="dark"],html[data-theme="dark"] body { --bg:#121212; --alt:#1a1a1a; --fg:#e5e5e5; --muted:#999; --border:#3a3a3a; --soft:#2a2a2a; background:#121212!important; color:#e5e5e5!important; }
+    html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] button,html[data-theme="dark"] textarea { background:#1a1a1a!important; color:#e5e5e5!important; border-color:#3a3a3a!important; }
+    html[data-theme="dark"] button.primary { background:#e5e5e5!important; color:#121212!important; }
+    html[data-theme="dark"] section,html[data-theme="dark"] pre,html[data-theme="dark"] th,html[data-theme="dark"] header { background:#161616!important; border-color:#2e2e2e!important; }
+  </style>
+  <script>(function(){function a(t){document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');}try{a(localStorage.getItem('orzist-theme')||'light');}catch(_){}window.addEventListener('message',e=>{if(e.data&&e.data.type==='orzist-theme')a(e.data.theme);});})();</script>
+</head>
+<body>
+<header><h1>CPU Design &amp; Cache Simulator</h1></header>
+<div class="wrap">
+  <section>
+    <h2>Cache Simulator (32-bit Address)</h2>
+    <div class="body">
+      <div class="row">
+        <label>Cache (B) <input id="cSize" type="number" value="256" style="width:76px" /></label>
+        <label>Block (B) <input id="bSize" type="number" value="16" style="width:66px" /></label>
+        <label>Ways <select id="ways"><option value="1">1 (Direct)</option><option value="2" selected>2-way</option><option value="4">4-way</option><option value="8">8-way</option></select></label>
+        <label>Policy <select id="policy"><option value="LRU">LRU</option><option value="FIFO">FIFO</option></select></label>
+        <button id="simBtn" class="primary">Simulate</button>
+      </div>
+      <textarea id="trace" rows="2">0x00, 0x04, 0x10, 0x100, 0x00, 0x08, 0x200, 0x10, 0x100, 0x04</textarea>
+      <pre id="cSummary"></pre>
+      <div class="tw"><table id="cLog"></table></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>AMAT / Performance / Amdahl's Law</h2>
+    <div class="body">
+      <div class="row">
+        <label>L1 Hit (cyc) <input id="l1h" type="number" value="1" style="width:60px" /></label>
+        <label>L1 Miss % <input id="l1m" type="number" value="5" style="width:60px" /></label>
+        <label>L2 Hit (cyc) <input id="l2h" type="number" value="12" style="width:60px" /></label>
+        <label>L2 Miss % <input id="l2m" type="number" value="20" style="width:60px" /></label>
+        <label>RAM (cyc) <input id="ram" type="number" value="150" style="width:68px" /></label>
+        <label>Clock (GHz) <input id="ghz" type="number" step="0.1" value="3.2" style="width:60px" /></label>
+      </div>
+      <div class="row">
+        <label>Amdahl Parallel % <input id="ap" type="number" value="80" style="width:60px" /></label>
+        <label>Speedup Factor (N) <input id="an" type="number" value="8" style="width:60px" /></label>
+        <button id="perfBtn" class="primary">Compute</button>
+      </div>
+      <pre id="perfOut"></pre>
+    </div>
+  </section>
+</div>
+<script>
+const log2i = n => Math.round(Math.log2(n));
+function simCache() {
+  const cSize = Math.max(16, Number(document.getElementById('cSize').value) || 256);
+  const bSize = Math.max(4, Number(document.getElementById('bSize').value) || 16);
+  const ways = Number(document.getElementById('ways').value) || 1;
+  const policy = document.getElementById('policy').value;
+  const lines = cSize / bSize;
+  const sets = Math.max(1, Math.floor(lines / ways));
+  const offBits = log2i(bSize);
+  const idxBits = log2i(sets);
+  const tagBits = 32 - idxBits - offBits;
+  const tagKB = ((lines * (tagBits + 2)) / 8).toFixed(1);
+  const store = Array.from({ length: sets }, () => []);
+  const addrs = document.getElementById('trace').value.split(/[\s,;]+/).filter(Boolean);
+  let hits = 0, misses = 0, rows = '<tr><th>#</th><th>Addr</th><th>Tag</th><th>Set</th><th>Off</th><th>Result</th></tr>';
+  addrs.forEach((raw, i) => {
+    const addr = (parseInt(raw, 16) >>> 0);
+    if (Number.isNaN(addr)) return;
+    const off = addr & ((1 << offBits) - 1);
+    const idx = (addr >>> offBits) & ((1 << idxBits) - 1);
+    const tag = addr >>> (offBits + idxBits);
+    const s = store[idx];
+    const pos = s.indexOf(tag);
+    let res = 'MISS';
+    if (pos !== -1) {
+      hits++; res = 'HIT';
+      if (policy === 'LRU') { s.splice(pos, 1); s.push(tag); }
+    } else {
+      misses++;
+      if (s.length >= ways) s.shift();
+      s.push(tag);
+    }
+    rows += `<tr><td>${i+1}</td><td>0x${addr.toString(16).toUpperCase().padStart(8,'0')}</td><td>0x${tag.toString(16).toUpperCase()}</td><td>${idx}</td><td>${off}</td><td class="${res==='HIT'?'hit':'miss'}">${res}</td></tr>`;
+  });
+  const tot = hits + misses || 1;
+  document.getElementById('cSummary').textContent =
+    `Geometry: ${sets} sets × ${ways} ways × ${bSize} B block = ${cSize} B (${lines} lines)\n` +
+    `32-bit split: [ Tag: ${tagBits} bits | Index: ${idxBits} bits | Offset: ${offBits} bits ]  (~${tagKB} B tag+valid+dirty overhead)\n` +
+    `Hits: ${hits} | Misses: ${misses} | Hit Rate: ${((hits/tot)*100).toFixed(1)}% | Miss Rate: ${((misses/tot)*100).toFixed(1)}%`;
+  document.getElementById('cLog').innerHTML = rows;
+}
+function calcPerf() {
+  const l1h = +document.getElementById('l1h').value, l1m = +document.getElementById('l1m').value/100;
+  const l2h = +document.getElementById('l2h').value, l2m = +document.getElementById('l2m').value/100;
+  const ram = +document.getElementById('ram').value, ghz = +document.getElementById('ghz').value;
+  const amat = l1h + l1m * (l2h + l2m * ram);
+  const p = +document.getElementById('ap').value/100, n = +document.getElementById('an').value || 1;
+  const speedup = 1 / ((1 - p) + p / n);
+  document.getElementById('perfOut').textContent =
+    `AMAT = ${amat.toFixed(2)} cycles  (${(amat / ghz).toFixed(2)} ns @ ${ghz} GHz)\n` +
+    `Amdahl Speedup (p=${(p*100).toFixed(0)}%, N=${n}) = ${speedup.toFixed(3)}×  (max theoretical limit: ${(1/(1-p||0.0001)).toFixed(2)}×)`;
+}
+document.getElementById('simBtn').onclick = simCache;
+document.getElementById('perfBtn').onclick = calcPerf;
+simCache(); calcPerf();
+</script>
+</body>
+</html>
