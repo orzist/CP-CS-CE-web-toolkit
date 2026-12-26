@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>orzist — tools &amp; notes</title>
+  <script src="./coi-serviceworker.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-alt: #f6f6f6;
+      --fg: #111111;
+      --muted: #555555;
+      --border: #cccccc;
+      --border-soft: #e2e2e2;
+      --link: #0044cc;
+      --active-bg: #111111;
+      --active-fg: #ffffff;
+      --ok: #1a7f37;
+      --warn: #9a6700;
+      --err: #cf222e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --side-w: 220px;
+    }
+    html[data-theme="dark"] {
+      --bg: #121212;
+      --bg-alt: #1a1a1a;
+      --fg: #e5e5e5;
+      --muted: #999999;
+      --border: #3a3a3a;
+      --border-soft: #2a2a2a;
+      --link: #6ea8fe;
+      --active-bg: #e5e5e5;
+      --active-fg: #121212;
+      --ok: #3fb950;
+      --warn: #d29922;
+      --err: #f85149;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre, .mono { font-family: var(--mono); }
+
+    .layout {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Sidebar */
+    aside {
+      width: var(--side-w);
+      min-width: var(--side-w);
+      background: var(--bg-alt);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      font-family: var(--mono);
+      font-size: 12.5px;
+    }
+    aside.collapsed { display: none; }
+
+    .brand {
+      height: 40px;
+      padding: 0 8px 0 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      letter-spacing: .02em;
+      gap: 6px;
+    }
+    .brand-close {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      cursor: pointer;
+      border-radius: 2px;
+    }
+    .brand-close:hover {
+      background: var(--border-soft);
+      color: var(--fg);
+    }
+    .brand small {
+      font-weight: 400;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 0;
+    }
+    .nav-group {
+      padding: 10px 12px 4px;
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+    .nav-item {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      padding: 5px 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-item:hover {
+      background: var(--border-soft);
+    }
+    .nav-item.active {
+      background: var(--active-bg);
+      color: var(--active-fg);
+      font-weight: 600;
+    }
+    .nav-idx {
+      color: var(--muted);
+      min-width: 22px;
+    }
+    .nav-item.active .nav-idx {
+      color: var(--active-fg);
+      opacity: .75;
+    }
+    .nav-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .nav-state {
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .nav-state.ok { color: var(--ok); }
+    .nav-state.err { color: var(--err); }
+    .nav-item.active .nav-state { color: var(--active-fg); opacity: .85; }
+
+    .aside-foot {
+      border-top: 1px solid var(--border);
+      padding: 6px 0;
+    }
+
+    /* Main */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .topbar {
+      height: 40px;
+      padding: 0 10px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-alt);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      flex-shrink: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .btn {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 3px 8px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .btn:hover {
+      background: var(--border-soft);
+    }
+    .path-title {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .path-desc {
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      flex: 0 1 auto;
+    }
+    .spacer { flex: 1 0 8px; }
+    .coi-tag {
+      font-size: 11px;
+      padding: 1px 6px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .coi-tag.ok { color: var(--ok); border-color: var(--ok); }
+    .coi-tag.warn { color: var(--warn); border-color: var(--warn); }
+
+    .stage {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--bg);
+      contain: layout style;
+    }
+
+    /* Scrollable document views */
+    .doc-view {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 28px 32px 64px;
+      contain: layout style;
+    }
+    .doc {
+      max-width: 820px;
+      width: 100%;
+      min-width: 0;
+      margin: 0 auto;
+      overflow-wrap: break-word;
+    }
+    .doc h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0 0 6px;
+      font-family: var(--mono);
+    }
+    .doc h2 {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 26px 0 10px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+    }
+    .doc h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 0 14px;
+    }
+    .doc p {
+      margin: 0 0 12px;
+      max-width: 72ch;
+    }
+    .doc hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 24px 0;
+    }
+
+    /* Home tool index table */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    table.index {
+      width: 100%;
+      min-width: 480px;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 13px;
+    }
+    table.index th, table.index td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border-soft);
+      text-align: left;
+      vertical-align: top;
+    }
+    table.index th {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    table.index tr.row {
+      cursor: pointer;
+    }
+    table.index tr.row:hover td {
+      background: var(--bg-alt);
+    }
+    .st-ok { color: var(--ok); font-family: var(--mono); font-size: 12px; }
+    .st-err { color: var(--err); font-family: var(--mono); font-size: 12px; }
+    .st-chk { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+
+    .note {
+      margin-top: 16px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-alt);
+      font-size: 12.5px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    /* Blog definition list */
+    ul.fields {
+      margin: 0;
+      padding-left: 18px;
+    }
+    ul.fields li {
+      margin-bottom: 6px;
+      max-width: 72ch;
+    }
+    ul.fields strong {
+      font-weight: 700;
+    }
+    .roadmap-text {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-alt);
+      line-height: 1.7;
+      margin-bottom: 12px;
+      overflow-wrap: anywhere;
+    }
+    .sig {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 24px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Frames */
+    .frame-host {
+      position: absolute;
+      inset: 0;
+      display: none;
+      contain: layout style;
+    }
+    .frame-host.active { display: block; }
+    .frame-host iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #fff;
+    }
+    .frame-loading {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      padding: 3px 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-alt);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      pointer-events: none;
+    }
+
+    /* Bottom CLI bar */
+    .cli-out {
+      display: none;
+      max-height: 160px;
+      overflow-y: auto;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-alt);
+      font-family: var(--mono);
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      flex-shrink: 0;
+    }
+    .cli-out.open { display: block; }
+    .cli-bar {
+      height: 30px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-alt);
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .cli-prompt {
+      color: var(--muted);
+      user-select: none;
+      white-space: nowrap;
+    }
+    .cli-input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+    .cli-hint {
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    /* Quick jump */
+    .palette-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .35);
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 14vh;
+      z-index: 100;
+    }
+    .palette-backdrop.open { display: flex; }
+    .palette {
+      width: min(460px, 92vw);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12.5px;
+    }
+    .palette input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: 13px;
+      outline: none;
+    }
+    .palette-list {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .palette-item {
+      padding: 6px 11px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .palette-item.selected, .palette-item:hover {
+      background: var(--active-bg);
+      color: var(--active-fg);
+    }
+
+    @media (max-width: 720px) {
+      .path-desc, .coi-tag { display: none; }
+      .doc-view { padding: 18px 16px 48px; }
+      aside { position: fixed; z-index: 40; height: 100%; left: 0; top: 0; box-shadow: 2px 0 0 var(--border); }
+      aside.collapsed { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside id="sidebar">
+    <div class="brand">
+      <span>orzist <small>local</small></span>
+      <button class="brand-close" id="closeSidebar" title="Close sidebar (Ctrl+B)">[x]</button>
+    </div>
+
+    <nav id="nav">
+      <button class="nav-item active" data-id="home">
+        <span class="nav-idx">[0]</span>
+        <span class="nav-name">index</span>
+      </button>
+      <button class="nav-item" data-id="blog">
+        <span class="nav-idx">[b]</span>
+        <span class="nav-name">about / blog</span>
+      </button>
+      <div class="nav-group">tools</div>
+    </nav>
+
+    <div class="aside-foot">
+      <button class="nav-item" id="paletteBtn">
+        <span class="nav-idx">[/]</span>
+        <span class="nav-name">jump (Ctrl+K)</span>
+      </button>
+      <button class="nav-item" id="themeBtn">
+        <span class="nav-idx">[t]</span>
+        <span class="nav-name" id="themeText">theme: light</span>
+      </button>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <button class="btn" id="toggleSidebar" title="Toggle sidebar (Ctrl+B)">sidebar</button>
+      <span class="path-title" id="currentTitle">~/index</span>
+      <span class="path-desc" id="currentDesc">36 local open-source &amp; utility tools</span>
+      <div class="spacer"></div>
+      <span class="coi-tag" id="coiTag">COI: ?</span>
+      <button class="btn" id="unloadBtn" title="Unload active iframe to free RAM" style="display:none">unload</button>
+      <button class="btn" id="reloadBtn" style="display:none">reload</button>
+      <button class="btn" id="openTabBtn" style="display:none">open</button>
+      <button class="btn" id="fsBtn">full</button>
+    </header>
+
+    <div class="stage" id="stage">
+      <!-- Index / Home -->
+      <section class="doc-view" id="homeView">
+        <div class="doc">
+          <h1>orzist</h1>
+          <p style="color:var(--muted)">Personal static workspace. 36 open-source &amp; local tools bundled client-side in the browser. Read <a href="#blog" id="aboutLink">about / blog</a>.</p>
+
+          <h2>Tools</h2>
+          <div class="table-wrap">
+          <table class="index">
+            <thead>
+              <tr>
+                <th style="width:44px">Key</th>
+                <th style="width:130px">Name</th>
+                <th>Category / Source</th>
+                <th style="width:74px">Status</th>
+              </tr>
+            </thead>
+            <tbody id="toolTable"></tbody>
+          </table>
+          </div>
+
+          <div class="note">
+            Shortcuts: <code>Ctrl+K</code> palette · <code>:</code> or <code>/</code> command line · <code>Alt+0</code> index · <code>Alt+B</code> blog · <code>Alt+1..9</code> tools. Try <code>help</code> in the command bar below.
+          </div>
+
+          <div class="sig">
+            <span><em>Understand systems. Build things. Question everything.</em></span>
+            <span><code>orzist // veni, vidi, AC.</code></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Blog / About -->
+      <section class="doc-view" id="blogView" style="display:none">
+        <article class="doc">
+          <h1># ORZIST</h1>
+          <h3>Aspiring Computer Scientist · Computer Engineer · Research Enthusiast</h3>
+
+          <p>A curious mind fascinated by the intersection of Computer Science, Computer Engineering, Mathematics, and Systems Research.</p>
+          <p>Currently navigating the journey from competitive programming to computer architecture, from low-level programming to scientific computing, and from theoretical foundations to practical engineering.</p>
+
+          <h2>Interests &amp; Fields</h2>
+          <ul class="fields">
+            <li><strong>Computer Science:</strong> Algorithms, Data Structures, Competitive Programming, Graph Theory, Dynamic Programming, Computational Complexity.</li>
+            <li><strong>Computer Engineering:</strong> CPU Architecture, RISC-V, Instruction Set Architecture, Digital Logic, FPGA, EDA, Hardware–Software Co-design.</li>
+            <li><strong>Systems Programming:</strong> C, C++, Rust, Linux Internals, Compilers, Toolchains, Operating Systems.</li>
+            <li><strong>Mathematics:</strong> Discrete Mathematics, Number Theory, Combinatorics, Linear Algebra, Optimization.</li>
+            <li><strong>Research:</strong> Computer Architecture, Memory Hierarchy, Cache Design, Parallel Computing, AI Accelerators, Scientific Computing.</li>
+            <li><strong>Web Engineering:</strong> TypeScript, WebAssembly, Static Web Applications, Developer Tools, Open-source Integration.</li>
+            <li><strong>Infrastructure:</strong> Homelab, Self-hosting, Networking, NixOS, OpenBSD, WireGuard, Cloud Computing.</li>
+            <li><strong>Cybersecurity:</strong> Blue Team, OSINT, Network Security, System Hardening.</li>
+            <li><strong>Tools:</strong> Git, LaTeX, Obsidian, JetBrains IDEs, Docker.</li>
+          </ul>
+
+          <h2>Languages &amp; Technologies</h2>
+          <p class="mono" style="font-size:13px">C · C++ · Rust · Python · TypeScript · JavaScript · Linux · RISC-V · WASM · FPGA · LaTeX</p>
+
+          <h2>Beyond Technology</h2>
+          <p>Indie / Alternative / Post-punk / Breakcore / Hyperpop enthusiast.</p>
+          <p class="mono" style="font-size:12.5px">Rex Orange County · Tame Impala · The Cure · Mac DeMarco · Laufey · bôa</p>
+          <p>Also interested in guitar, anime, vintage aesthetics, internet culture, shitposting, and understanding how things work beneath the surface.</p>
+
+          <h2>Long-term Direction</h2>
+          <div class="roadmap-text">
+            HSG Tin → Specialized High School → IOI → ISEF → CS Paper Workshop → Personal Project → MIT EECS → Research in Computer Science &amp; Computer Architecture.
+          </div>
+          <p>Interested in becoming a computer scientist, researcher, and eventually contributing to the design of future computing architectures.</p>
+
+          <div class="sig">
+            <span><em>Understand systems. Build things. Question everything.</em></span>
+            <span><code>orzist // veni, vidi, AC.</code></span>
+          </div>
+        </article>
+      </section>
+    </div>
+    <div class="cli-out" id="cliOut"></div>
+    <div class="cli-bar">
+      <span class="cli-prompt" id="cliPrompt">orzist:~$</span>
+      <input class="cli-input" id="cliInput" type="text" placeholder="type command or tool (help, ls, open z3, calc 2^10, theme dark)..." autocomplete="off" spellcheck="false" />
+      <span class="cli-hint">press : or /</span>
+    </div>
+  </main>
+</div>
+
+<div class="palette-backdrop" id="paletteBackdrop">
+  <div class="palette">
+    <input id="paletteInput" type="text" placeholder="jump to tool or page..." autocomplete="off" />
+    <div class="palette-list" id="paletteList"></div>
+  </div>
+</div>
+
+<script>
+const TOOLS = [
+  { id: 'cyberchef',   name: 'CyberChef',   cat: 'Crypto & Encoding',   src: 'gchq/CyberChef v11.7.0',             url: './tools/cyberchef/index.html',   key: '1', tags: 'crypto decode base64 hex aes hash regex' },
+  { id: 'jupyterlite', name: 'JupyterLite', cat: 'Python / Notebook',   src: 'jupyterlite + Pyodide WASM',         url: './tools/jupyterlite/index.html', key: '2', tags: 'python notebook pyodide scientific math' },
+  { id: 'ripes',       name: 'Ripes',       cat: 'RISC-V Architecture', src: 'mortbopet/Ripes (Qt WASM)',          url: './tools/ripes/index.html',       key: '3', tags: 'riscv asm cpu pipeline cache ce' },
+  { id: 'riscv',       name: 'RV32I Sim',   cat: 'RISC-V / CPU',        src: 'local RV32I assembler & sim',        url: './tools/riscv/index.html',       key: 'r', tags: 'riscv rv32i assembler disassembler simulator cpu regs' },
+  { id: 'rv-encoder',  name: 'RV Decoder',  cat: 'RISC-V / ISA',        src: 'local RV32I bitfield decoder',       url: './tools/rv-encoder/index.html',  key: 'a', tags: 'riscv decode opcode funct3 funct7 imm instruction' },
+  { id: 'rv-abi',      name: 'RV ABI/CSR',  cat: 'RISC-V / ISA',        src: 'local ABI, CSR & syscall table',     url: './tools/rv-abi/index.html',      key: 'y', tags: 'riscv abi csr mstatus satp syscall linux a7' },
+  { id: 'rv-pipeline', name: 'RV Pipeline', cat: 'RISC-V / CPU',        src: 'local 5-stage pipeline visualizer',  url: './tools/rv-pipeline/index.html', key: 'q', tags: 'riscv pipeline if id ex mem wb hazard forwarding stall cpi' },
+  { id: 'rv-elf',      name: 'ELF Inspect', cat: 'Systems / Binary',    src: 'local ELF/WASM header & hex dump',   url: './tools/rv-elf/index.html',      key: 'z', tags: 'elf binary wasm header riscv machine entry hexdump' },
+  { id: 'rv-branch',   name: 'Branch Sim',  cat: 'CPU Design / CE',     src: 'local 1b/2b/GShare predictor sim',   url: './tools/rv-branch/index.html',   key: 'x', tags: 'branch predictor 2-bit gshare cpu architecture' },
+  { id: 'cpu-calc',    name: 'CPU & Cache', cat: 'CPU Design / CE',     src: 'local cache & AMAT/Amdahl sim',      url: './tools/cpu-calc/index.html',    key: 'c', tags: 'cpu cache lru fifo amat amdahl ce architecture' },
+  { id: 'ieee754',     name: 'IEEE 754',    cat: 'Architecture / CE',   src: 'local float32/64 bit inspector',     url: './tools/ieee754/index.html',     key: 'f', tags: 'ieee754 float double mantissa exponent bits ce' },
+  { id: 'bitwise',     name: 'Bitwise',     cat: 'Systems / CP',        src: 'local 32-bit bitwise workbench',     url: './tools/bitwise/index.html',     key: 'w', tags: 'bits bitwise popcount clz ctz bswap endian xor' },
+  { id: 'graphviz',    name: 'Graphviz',    cat: 'DOT Diagrams',        src: '@viz-js/viz (WASM)',                 url: './tools/graphviz/index.html',    key: '4', tags: 'graph dot diagram tree fsm svg png' },
+  { id: 'digitaljs',   name: 'DigitalJS',   cat: 'Digital Logic',       src: 'tilk/digitaljs',                     url: './tools/digitaljs/index.html',   key: '5', tags: 'logic circuit gate fpga ce dff mux' },
+  { id: 'z3',          name: 'Z3',          cat: 'SMT Solver',          src: 'Z3Prover/z3 (z3-solver WASM)',       url: './tools/z3/index.html',          key: '6', tags: 'smt sat solver math proof logic' },
+  { id: 'it-tools',    name: 'IT-Tools',    cat: 'Dev Utilities',       src: 'CorentinTh/it-tools (Vite build)',   url: './tools/it-tools/index.html',    key: '7', tags: 'json yaml jwt regex hash uuid color' },
+  { id: 'subnet',      name: 'Subnet/CIDR', cat: 'Networking',          src: 'local IPv4 CIDR calculator',         url: './tools/subnet/index.html',      key: '8', tags: 'network ip ipv4 cidr mask subnet rfc' },
+  { id: 'net-tools',   name: 'Net Monitor', cat: 'Networking',          src: 'local BDP, ports, ss/tcpdump gen',   url: './tools/net-tools/index.html',   key: 'n', tags: 'network monitoring ports tcpdump ss bdp mtr wireguard' },
+  { id: 'net-packet',  name: 'Pkt Decode',  cat: 'Networking',          src: 'local IPv4/TCP/UDP hex decoder',     url: './tools/net-packet/index.html',  key: 't', tags: 'packet hex ipv4 tcp udp flags ttl decode' },
+  { id: 'net-ipv6',    name: 'IPv6 Tool',   cat: 'Networking',          src: 'local expand/compress/scope',        url: './tools/net-ipv6/index.html',    key: '6', tags: 'ipv6 expand compress rfc5952 link-local multicast' },
+  { id: 'net-bpf',     name: 'BPF Builder', cat: 'Networking',          src: 'local tcpdump & Wireshark filters',  url: './tools/net-bpf/index.html',     key: 'f', tags: 'tcpdump bpf wireshark pcap filter capture' },
+  { id: 'net-routing', name: 'LPM Router',  cat: 'Networking',          src: 'local longest prefix match sim',     url: './tools/net-routing/index.html', key: 'l', tags: 'routing lpm cidr prefix table ospf' },
+  { id: 'net-tlscert', name: 'OpenSSL/TLS', cat: 'Networking / Sec',    src: 'local OpenSSL cert/probe generator', url: './tools/net-tlscert/index.html', key: 'm', tags: 'tls ssl x509 cert openssl san handshake' },
+  { id: 'http-ref',    name: 'HTTP & DNS',  cat: 'Networking',          src: 'local status/DNS/header lookup',     url: './tools/http-ref/index.html',    key: 'p', tags: 'http status dns header csp coop coep cache' },
+  { id: 'cp-calc',     name: 'CP Toolkit',  cat: 'CS / CP',             src: 'local BigInt number theory & bits',  url: './tools/cp-calc/index.html',     key: '9', tags: 'cp cs prime mod gcd lcm factor hex bin bits' },
+  { id: 'cp-ds',       name: 'Graph/Comp',  cat: 'CS / CP',             src: 'local graph analyzer & Big-O table', url: './tools/cp-ds/index.html',       key: 'g', tags: 'cp cs graph bfs topo bipartite complexity bigo' },
+  { id: 'regex',       name: 'Regex',       cat: 'Dev Utilities',       src: 'local regex highlighter & replace',  url: './tools/regex/index.html',       key: 'x', tags: 'regex regexp match capture replace' },
+  { id: 'json',        name: 'JSON',        cat: 'Dev Utilities',       src: 'local formatter, minify, sort',      url: './tools/json/index.html',        key: 'j', tags: 'json format minify sort validate' },
+  { id: 'jwt',         name: 'JWT Decoder', cat: 'Security / Web',      src: 'local offline JWT inspector',        url: './tools/jwt/index.html',         key: 'v', tags: 'jwt token auth header payload exp' },
+  { id: 'hash',        name: 'Hash/CRC32',  cat: 'Crypto / Systems',    src: 'local WebCrypto SHA & file hash',    url: './tools/hash/index.html',        key: 'h', tags: 'hash sha256 sha512 sha1 crc32 hmac checksum' },
+  { id: 'encoding',    name: 'Encoding',    cat: 'Crypto / Web',        src: 'local UTF-8 / Base64 / URL / Hex',   url: './tools/encoding/index.html',    key: 'k', tags: 'base64 url hex utf8 encode decode' },
+  { id: 'diff',        name: 'Text Diff',   cat: 'Dev Utilities',       src: 'local LCS line diff viewer',         url: './tools/diff/index.html',        key: 'i', tags: 'diff compare lcs code patch' },
+  { id: 'chmod',       name: 'chmod/Sig',   cat: 'Linux / Systems',     src: 'local rwx/umask & POSIX signals',    url: './tools/chmod/index.html',       key: 'u', tags: 'linux chmod umask permissions posix signals sigkill' },
+  { id: 'cron',        name: 'Cron',        cat: 'Linux / Systems',     src: 'local 5-field cron parser',          url: './tools/cron/index.html',        key: 'o', tags: 'cron crontab schedule linux timer' },
+  { id: 'editor',      name: 'Scratchpad',  cat: 'Code Editor',         src: 'local tabbed scratchpad',            url: './tools/editor/index.html',      key: 'e', tags: 'editor code cpp rust txt notes scratchpad' },
+  { id: 'library',     name: 'Library',     cat: 'Primary Docs',        src: 'Linux/Net/Arch/RISC-V/CP refs',      url: './tools/library/index.html',     key: 'd', tags: 'docs library reference kernel rfc ostep riscv cp' }
+];
+
+const navEl = document.getElementById('nav');
+const tableEl = document.getElementById('toolTable');
+const stageEl = document.getElementById('stage');
+const homeView = document.getElementById('homeView');
+const blogView = document.getElementById('blogView');
+const currentTitle = document.getElementById('currentTitle');
+const currentDesc = document.getElementById('currentDesc');
+const unloadBtn = document.getElementById('unloadBtn');
+const reloadBtn = document.getElementById('reloadBtn');
+const openTabBtn = document.getElementById('openTabBtn');
+const coiTag = document.getElementById('coiTag');
+
+let activeId = 'home';
+const loadedFrames = new Map();
+const MAX_CACHED_FRAMES = 4;
+
+// COI indicator
+if (window.crossOriginIsolated) {
+  coiTag.textContent = 'COI: ON';
+  coiTag.classList.add('ok');
+} else {
+  coiTag.textContent = 'COI: OFF';
+  coiTag.classList.add('warn');
+}
+
+// Render sidebar & table
+for (const t of TOOLS) {
+  const btn = document.createElement('button');
+  btn.className = 'nav-item';
+  btn.dataset.id = t.id;
+  btn.innerHTML = `
+    <span class="nav-idx">[${t.key}]</span>
+    <span class="nav-name">${t.name.toLowerCase()}</span>
+    <span class="nav-state" data-dot="${t.id}">..</span>
+  `;
+  btn.onclick = () => selectView(t.id);
+  navEl.appendChild(btn);
+
+  const tr = document.createElement('tr');
+  tr.className = 'row';
+  tr.innerHTML = `
+    <td class="mono">${t.key}</td>
+    <td><a href="#${t.id}" class="mono" style="font-weight:600">${t.name}</a></td>
+    <td>${t.cat} <span style="color:var(--muted)">— ${t.src}</span></td>
+    <td><span class="st-chk" data-st="${t.id}">check</span></td>
+  `;
+  tr.onclick = (e) => {
+    e.preventDefault();
+    selectView(t.id);
+  };
+  tableEl.appendChild(tr);
+}
+
+navEl.querySelector('[data-id="home"]').onclick = () => selectView('home');
+navEl.querySelector('[data-id="blog"]').onclick = () => selectView('blog');
+document.getElementById('aboutLink').onclick = (e) => { e.preventDefault(); selectView('blog'); };
+
+async function checkAvailability() {
+  // Mark bundled tools ready immediately to avoid 26 parallel HEAD requests on load.
+  for (const t of TOOLS) {
+    const dot = document.querySelector(`[data-dot="${t.id}"]`);
+    const st = document.querySelector(`[data-st="${t.id}"]`);
+    if (dot) { dot.textContent = 'ok'; dot.className = 'nav-state ok'; }
+    if (st) { st.textContent = 'ready'; st.className = 'st-ok'; }
+  }
+}
+
+function selectView(id) {
+  activeId = id;
+  document.querySelectorAll('.nav-item[data-id]').forEach(el => {
+    el.classList.toggle('active', el.dataset.id === id);
+  });
+
+  if (id === 'home') {
+    homeView.style.display = 'block';
+    blogView.style.display = 'none';
+    loadedFrames.forEach(h => h.classList.remove('active'));
+    currentTitle.textContent = '~/index';
+    currentDesc.textContent = '36 local open-source & utility tools';
+    unloadBtn.style.display = 'none';
+    reloadBtn.style.display = 'none';
+    openTabBtn.style.display = 'none';
+    location.hash = '';
+    return;
+  }
+
+  if (id === 'blog') {
+    homeView.style.display = 'none';
+    blogView.style.display = 'block';
+    loadedFrames.forEach(h => h.classList.remove('active'));
+    currentTitle.textContent = '~/blog/about.md';
+    currentDesc.textContent = 'ORZIST — CS / CE / Research';
+    unloadBtn.style.display = 'none';
+    reloadBtn.style.display = 'none';
+    openTabBtn.style.display = 'none';
+    location.hash = 'blog';
+    return;
+  }
+
+  const tool = TOOLS.find(t => t.id === id);
+  if (!tool) return;
+  homeView.style.display = 'none';
+  blogView.style.display = 'none';
+  loadedFrames.forEach(h => h.classList.remove('active'));
+
+  let host = loadedFrames.get(id);
+  if (!host) {
+    // LRU eviction: keep at most MAX_CACHED_FRAMES loaded iframes in memory
+    if (loadedFrames.size >= MAX_CACHED_FRAMES) {
+      const oldestKey = loadedFrames.keys().next().value;
+      const oldestHost = loadedFrames.get(oldestKey);
+      if (oldestHost) oldestHost.remove();
+      loadedFrames.delete(oldestKey);
+    }
+    host = document.createElement('div');
+    host.className = 'frame-host';
+    const badge = document.createElement('div');
+    badge.className = 'frame-loading';
+    badge.textContent = `loading ${tool.id}...`;
+    const iframe = document.createElement('iframe');
+    iframe.src = tool.url;
+    iframe.allow = 'clipboard-read; clipboard-write; fullscreen';
+    iframe.loading = 'eager';
+    iframe.onload = () => { badge.remove(); };
+    host.appendChild(iframe);
+    host.appendChild(badge);
+    stageEl.appendChild(host);
+    loadedFrames.set(id, host);
+  } else {
+    // Mark as most recently used
+    loadedFrames.delete(id);
+    loadedFrames.set(id, host);
+  }
+  host.classList.add('active');
+  currentTitle.textContent = `~/tools/${tool.id}`;
+  currentDesc.textContent = tool.src;
+  unloadBtn.style.display = 'inline-block';
+  reloadBtn.style.display = 'inline-block';
+  openTabBtn.style.display = 'inline-block';
+  location.hash = id;
+
+  if (window.innerWidth <= 720) {
+    document.getElementById('sidebar').classList.add('collapsed');
+  }
+}
+
+unloadBtn.onclick = () => {
+  const host = loadedFrames.get(activeId);
+  if (host) {
+    host.remove();
+    loadedFrames.delete(activeId);
+    selectView('home');
+  }
+};
+reloadBtn.onclick = () => {
+  const host = loadedFrames.get(activeId);
+  if (host) {
+    const f = host.querySelector('iframe');
+    f.src = f.src;
+  }
+};
+openTabBtn.onclick = () => {
+  const t = TOOLS.find(x => x.id === activeId);
+  if (t) window.open(t.url, '_blank', 'noopener');
+};
+const sidebarEl = document.getElementById('sidebar');
+function setSidebarCollapsed(collapsed) {
+  sidebarEl.classList.toggle('collapsed', collapsed);
+  localStorage.setItem('orzist-sidebar', collapsed ? 'closed' : 'open');
+}
+if (localStorage.getItem('orzist-sidebar') === 'closed') {
+  sidebarEl.classList.add('collapsed');
+}
+document.getElementById('toggleSidebar').onclick = () => {
+  setSidebarCollapsed(!sidebarEl.classList.contains('collapsed'));
+};
+document.getElementById('closeSidebar').onclick = () => setSidebarCollapsed(true);
+document.getElementById('fsBtn').onclick = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+};
+
+// Theme toggle (default light, traditional engineering style)
+const savedTheme = localStorage.getItem('orzist-theme') || 'light';
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('themeText').textContent = `theme: ${t}`;
+  localStorage.setItem('orzist-theme', t);
+  loadedFrames.forEach(host => {
+    const f = host.querySelector('iframe');
+    try { f.contentWindow?.postMessage({ type: 'orzist-theme', theme: t }, '*'); } catch (_) {}
+  });
+}
+applyTheme(savedTheme);
+document.getElementById('themeBtn').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  applyTheme(cur === 'light' ? 'dark' : 'light');
+};
+
+// Quick jump palette
+const backdrop = document.getElementById('paletteBackdrop');
+const pInput = document.getElementById('paletteInput');
+const pList = document.getElementById('paletteList');
+let pIdx = 0;
+
+function renderPalette() {
+  const q = pInput.value.trim().toLowerCase();
+  const actions = [
+    { id: 'home', name: 'index', meta: 'page', tags: 'home overview table', act: () => selectView('home') },
+    { id: 'blog', name: 'about / blog', meta: 'orzist', tags: 'profile bio direction', act: () => selectView('blog') },
+    { id: 'act-theme', name: 'toggle theme', meta: 'action', tags: 'light dark color', act: () => document.getElementById('themeBtn').click() },
+    { id: 'act-reload', name: 'reload tool', meta: 'action', tags: 'refresh', act: () => reloadBtn.click() },
+    { id: 'act-open', name: 'open in new tab', meta: 'action', tags: 'popout external', act: () => openTabBtn.click() },
+    { id: 'act-full', name: 'toggle fullscreen', meta: 'action', tags: 'full expand', act: () => document.getElementById('fsBtn').click() }
+  ];
+  const toolItems = TOOLS.map(t => ({
+    id: t.id, name: `[${t.key}] ${t.name.toLowerCase()}`, meta: t.cat, tags: `${t.id} ${t.src} ${t.tags}`,
+    act: () => selectView(t.id)
+  }));
+  const items = [...toolItems, ...actions].filter(x =>
+    !q || x.name.toLowerCase().includes(q) || x.meta.toLowerCase().includes(q) || x.tags.toLowerCase().includes(q)
+  );
+  if (pIdx >= items.length) pIdx = 0;
+  pList.innerHTML = '';
+  items.forEach((it, i) => {
+    const el = document.createElement('div');
+    el.className = 'palette-item' + (i === pIdx ? ' selected' : '');
+    el.innerHTML = `<span>${it.name}</span><span style="opacity:.65">${it.meta}</span>`;
+    el.onclick = () => { it.act(); closePalette(); };
+    pList.appendChild(el);
+  });
+  return items;
+}
+function openPalette() {
+  backdrop.classList.add('open');
+  pInput.value = '';
+  pIdx = 0;
+  renderPalette();
+  pInput.focus();
+}
+function closePalette() { backdrop.classList.remove('open'); }
+document.getElementById('paletteBtn').onclick = openPalette;
+backdrop.onclick = (e) => { if (e.target === backdrop) closePalette(); };
+pInput.addEventListener('input', () => { pIdx = 0; renderPalette(); });
+pInput.addEventListener('keydown', (e) => {
+  const items = renderPalette();
+  if (e.key === 'Escape') closePalette();
+  else if (e.key === 'ArrowDown') { e.preventDefault(); pIdx = (pIdx + 1) % Math.max(1, items.length); renderPalette(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); pIdx = (pIdx - 1 + items.length) % Math.max(1, items.length); renderPalette(); }
+  else if (e.key === 'Enter' && items[pIdx]) { items[pIdx].act(); closePalette(); }
+});
+
+// Command line interpreter
+const cliInput = document.getElementById('cliInput');
+const cliOut = document.getElementById('cliOut');
+const cliHistory = [];
+let cliHistIdx = 0;
+
+function printCli(text) {
+  cliOut.textContent = text;
+  cliOut.classList.toggle('open', Boolean(text));
+}
+
+function resolveTarget(raw) {
+  const k = raw.toLowerCase();
+  if (k === 'index' || k === 'home' || k === '0' || k === '~') return 'home';
+  if (k === 'blog' || k === 'about' || k === 'b') return 'blog';
+  const exact = TOOLS.find(t => t.id === k || t.name.toLowerCase() === k || t.key === k);
+  if (exact) return exact.id;
+  const fuzzy = TOOLS.find(t => t.id.includes(k) || t.name.toLowerCase().includes(k) || t.tags.includes(k));
+  return fuzzy ? fuzzy.id : null;
+}
+
+function runCli(line) {
+  const trimmed = line.trim();
+  if (!trimmed) { printCli(''); return; }
+  cliHistory.push(trimmed);
+  cliHistIdx = cliHistory.length;
+  const parts = trimmed.split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+  const arg = parts.slice(1).join(' ');
+
+  if (cmd === 'clear' || cmd === 'cls') { printCli(''); return; }
+  if (cmd === 'help' || cmd === '?') {
+    printCli([
+      'commands:',
+      '  ls                      list all tools and pages',
+      '  open <name|key>         open tool (alias: cd, or just type name)',
+      '  find <query>            open command palette filtered by query',
+      '  calc <expr>             evaluate arithmetic expression (e.g. calc (1<<10)+24)',
+      '  theme [light|dark]      switch or set theme',
+      '  reload | popout | full  control active view',
+      '  status                  show COI & view status',
+      '  whoami                  author info',
+      '  clear                   hide output'
+    ].join('\n'));
+    return;
+  }
+  if (cmd === 'ls') {
+    printCli(['[0] index', '[b] about / blog', ...TOOLS.map(t => `[${t.key}] ${t.id.padEnd(12)} ${t.cat}`)].join('\n'));
+    return;
+  }
+  if (cmd === 'whoami') { printCli('orzist // veni, vidi, AC.'); return; }
+  if (cmd === 'status') { printCli(`view=${activeId} | COI=${window.crossOriginIsolated ? 'ON' : 'OFF'} | tools=${TOOLS.length}`); return; }
+  if (cmd === 'reload') { reloadBtn.click(); printCli('reloaded ' + activeId); return; }
+  if (cmd === 'popout') { openTabBtn.click(); printCli('opened in new tab'); return; }
+  if (cmd === 'full') { document.getElementById('fsBtn').click(); printCli(''); return; }
+  if (cmd === 'theme') {
+    if (arg === 'light' || arg === 'dark') applyTheme(arg);
+    else document.getElementById('themeBtn').click();
+    printCli('theme set to ' + document.documentElement.getAttribute('data-theme'));
+    return;
+  }
+  if (cmd === 'find' || cmd === 'search') {
+    openPalette();
+    pInput.value = arg;
+    pIdx = 0;
+    renderPalette();
+    printCli('');
+    return;
+  }
+  if (cmd === 'calc') {
+    if (!/^[0-9+\-*/()%^&|<>~\s.]+$/.test(arg)) {
+      printCli('calc error: only arithmetic/bitwise operators allowed');
+      return;
+    }
+    try {
+      const expr = arg.replace(/\^/g, '**');
+      const val = Function(`"use strict"; return (${expr});`)();
+      printCli(`${arg} = ${val}`);
+    } catch (e) { printCli('calc error: ' + e.message); }
+    return;
+  }
+  if (cmd === 'open' || cmd === 'cd') {
+    const target = resolveTarget(arg);
+    if (target) { selectView(target); printCli('-> ' + target); }
+    else printCli('not found: ' + arg);
+    return;
+  }
+  // Shorthand direct jump
+  const direct = resolveTarget(trimmed);
+  if (direct) { selectView(direct); printCli('-> ' + direct); return; }
+  printCli(`unknown command: ${trimmed} (try "help")`);
+}
+
+cliInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const v = cliInput.value;
+    cliInput.value = '';
+    runCli(v);
+  } else if (e.key === 'Escape') {
+    cliInput.blur();
+    printCli('');
+  } else if (e.key === 'ArrowUp') {
+    if (cliHistIdx > 0) { cliHistIdx--; cliInput.value = cliHistory[cliHistIdx] || ''; }
+  } else if (e.key === 'ArrowDown') {
+    if (cliHistIdx < cliHistory.length) { cliHistIdx++; cliInput.value = cliHistory[cliHistIdx] || ''; }
+  }
+});
+
+// Keyboard shortcuts
+window.addEventListener('keydown', (e) => {
+  const tag = (document.activeElement?.tagName || '').toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    backdrop.classList.contains('open') ? closePalette() : openPalette();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+    e.preventDefault();
+    setSidebarCollapsed(!sidebarEl.classList.contains('collapsed'));
+    return;
+  }
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === ':' || e.key === '/') && tag !== 'input' && tag !== 'textarea') {
+    e.preventDefault();
+    cliInput.focus();
+    return;
+  }
+  if (e.altKey && e.key >= '1' && e.key <= '9') {
+    const t = TOOLS[Number(e.key) - 1];
+    if (t) { e.preventDefault(); selectView(t.id); }
+  }
+  if (e.altKey && e.key === '0') { e.preventDefault(); selectView('home'); }
+  if (e.altKey && e.key.toLowerCase() === 'b') { e.preventDefault(); selectView('blog'); }
+});
+
+const h = location.hash.replace('#', '');
+if (h === 'blog' || (h && TOOLS.some(t => t.id === h))) selectView(h);
+checkAvailability();
+</script>
+</body>
+</html>
